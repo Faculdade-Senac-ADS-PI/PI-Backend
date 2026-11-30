@@ -206,3 +206,28 @@ class LoginPorEmailERateLimitTests(BaseAPITest):
             LOGIN_URL, {"email": "joao@email.com", "password": "Senha-Forte-2026"}, format="json"
         )
         self.assertEqual(resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+class ExclusaoDeContaTests(BaseAPITest):
+    def test_excluir_conta_apaga_dados_pessoais(self):
+        usuario = Usuario.objects.create_user(
+            username="lia", email="lia@email.com", password="Senha-Forte-2026",
+            first_name="Lia", telefone="85988887777", endereco="Fortaleza, CE",
+        )
+        self.client.force_authenticate(usuario)
+        resp = self.client.delete(PERFIL_URL)
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
+
+        usuario.refresh_from_db()
+        self.assertFalse(usuario.is_active)
+        self.assertEqual(usuario.telefone, "")
+        self.assertEqual(usuario.endereco, "")
+        self.assertNotEqual(usuario.email, "lia@email.com")
+        self.assertFalse(usuario.has_usable_password())
+
+        # O e-mail volta a ficar livre para um novo cadastro
+        self.client.force_authenticate(None)
+        resp = self.client.post(
+            LOGIN_URL, {"email": "lia@email.com", "password": "Senha-Forte-2026"}, format="json"
+        )
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
