@@ -25,8 +25,14 @@ class CategoriaModelTests(TestCase):
 
     def test_categoria_criada(self):
         """Verifica se a categoria foi criada."""
-        self.assertEqual(Categoria.objects.count(), 1)
+        self.assertTrue(Categoria.objects.filter(pk=self.categoria.pk).exists())
         self.assertEqual(self.categoria.nome, "Desenvolvimento Web")
+
+    def test_slug_gerado_a_partir_do_nome(self):
+        """O slug usado nas URLs do site e gerado automaticamente."""
+        self.assertEqual(self.categoria.slug, "desenvolvimento-web")
+        outra = Categoria.objects.create(nome="Desenvolvimento-Web")
+        self.assertEqual(outra.slug, "desenvolvimento-web-2")
 
     def test_categoria_nome_unico(self):
         """Verifica que nome de categoria e unico."""

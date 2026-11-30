@@ -152,3 +152,57 @@ class PerfilTests(BaseAPITest):
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.usuario.refresh_from_db()
         self.assertTrue(self.usuario.check_password("Nova-Senha-2026"))
+
+
+class LoginPorEmailERateLimitTests(BaseAPITest):
+    def setUp(self):
+        super().setUp()
+        Usuario.objects.create_user(
+            username="joao", email="joao@email.com", password="Senha-Forte-2026",
+            first_name="Joao",
+        )
+
+    def test_login_com_email_sem_diferenciar_maiusculas(self):
+        resp = self.client.post(
+            LOGIN_URL, {"email": "JOAO@email.com", "password": "Senha-Forte-2026"}, format="json"
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertIn("access", resp.data)
+
+    def test_cadastro_sem_username_usa_o_email(self):
+        resp = self.client.post(
+            REGISTRO_URL,
+            {
+                "email": "Nova@Email.com",
+                "password": "Senha-Forte-2026",
+                "password2": "Senha-Forte-2026",
+                "first_name": "Nova",
+                "tipo_usuario": "cliente",
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        usuario = Usuario.objects.get(email="nova@email.com")
+        self.assertEqual(usuario.username, "nova@email.com")
+        self.assertEqual(usuario.tipo_usuario, "cliente")
+
+    def test_erro_de_login_nao_revela_se_email_existe(self):
+        existe = self.client.post(
+            LOGIN_URL, {"email": "joao@email.com", "password": "errada"}, format="json"
+        )
+        nao_existe = self.client.post(
+            LOGIN_URL, {"email": "ninguem@email.com", "password": "errada"}, format="json"
+        )
+        self.assertEqual(existe.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(existe.data, nao_existe.data)
+
+    def test_rate_limit_do_login(self):
+        """5 tentativas por minuto; a 6a e bloqueada com 429."""
+        for _ in range(5):
+            self.client.post(
+                LOGIN_URL, {"email": "joao@email.com", "password": "errada"}, format="json"
+            )
+        resp = self.client.post(
+            LOGIN_URL, {"email": "joao@email.com", "password": "Senha-Forte-2026"}, format="json"
+        )
+        self.assertEqual(resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)

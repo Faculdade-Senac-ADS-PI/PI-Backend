@@ -10,7 +10,8 @@ from rest_framework.permissions import BasePermission
 class EhDonoOuLeitura(BasePermission):
     """
     Permissao que permite:
-        - Qualquer usuario autenticado: ler (GET, HEAD, OPTIONS)
+        - Qualquer pessoa (inclusive visitante): ler (GET, HEAD, OPTIONS)
+        - Usuario autenticado: criar (POST)
         - Apenas o dono do objeto: editar (PUT, PATCH, DELETE)
 
     Como usar:
@@ -29,12 +30,15 @@ class EhDonoOuLeitura(BasePermission):
     owner_field = "usuario"
 
     def has_permission(self, request, view):
-        # Usuarios autenticados podem acessar a view
-        # (leitura e criacao sao controladas por has_object_permission)
-        return request.user and request.user.is_authenticated
+        # Leitura publica: o visitante pode buscar antes de se cadastrar
+        # (decisao "Busca aberta ao visitante" no MADR).
+        # Escrita exige login; a edicao e conferida em has_object_permission.
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return True
+        return bool(request.user and request.user.is_authenticated)
 
     def has_object_permission(self, request, view, obj):
-        # Qualquer usuario autenticado pode ler
+        # Qualquer pessoa pode ler
         if request.method in ("GET", "HEAD", "OPTIONS"):
             return True
 

@@ -53,6 +53,7 @@ class RegistroView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegistroSerializer
     permission_classes = [AllowAny]
+    throttle_scope = "registro"
 
 
 @extend_schema_view(

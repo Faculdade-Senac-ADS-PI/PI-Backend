@@ -9,7 +9,10 @@ from decouple import config
 
 DEBUG = True
 
-ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
+
+# Chave apenas para uso local. Em producao a variavel SECRET_KEY e obrigatoria.
+SECRET_KEY = SECRET_KEY or "django-insecure-chave-somente-para-desenvolvimento"  # noqa: F405
 
 # ---------------------------------------------------------------------------
 # Banco de dados
@@ -51,8 +54,10 @@ else:
 # Email: imprime emails no console (nao envia de verdade)
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
-# CORS: permite todas as origens em desenvolvimento
-CORS_ALLOW_ALL_ORIGINS = True
+# CORS: em desenvolvimento aceita os enderecos locais do Vite
+# (definidos em CORS_ALLOWED_ORIGINS no base.py). Para liberar qualquer
+# origem localmente, defina CORS_LIBERAR_TUDO=True no .env.
+CORS_ALLOW_ALL_ORIGINS = config("CORS_LIBERAR_TUDO", default=False, cast=bool)
 
 # Debug Toolbar (opcional - descomente se quiser usar)
 # INSTALLED_APPS += ["debug_toolbar"]

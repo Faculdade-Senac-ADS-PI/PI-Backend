@@ -58,10 +58,35 @@ class ServicoAPITests(APITestCase):
         dados = resp.data.get("results", resp.data)
         return {item["titulo"] for item in dados}
 
-    def test_listar_servicos_sem_token_retorna_401(self):
-        """RN04 / analise 7.3: listar servicos exige JWT."""
+    def test_visitante_lista_servicos_mas_nao_publica(self):
+        """ADR "Busca aberta ao visitante": ler e publico, publicar exige JWT."""
         resp = self.client.get(SERVICOS_URL)
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertIn("Instalacao de tomadas", self._titulos(resp))
+
+        resp = self.client.post(
+            SERVICOS_URL,
+            {"titulo": "X", "descricao": "Y", "categoria": self.eletrica.id, "preco": 10},
+            format="json",
+        )
         self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_meus_servicos_exige_login(self):
+        resp = self.client.get(SERVICOS_URL, {"meus": "true"})
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_cliente_nao_pode_publicar_servico(self):
+        cliente = Usuario.objects.create_user(
+            username="cli", email="cli@email.com", password="Senha-Forte-2026",
+            tipo_usuario="cliente",
+        )
+        self.client.force_authenticate(cliente)
+        resp = self.client.post(
+            SERVICOS_URL,
+            {"titulo": "Teste", "descricao": "Teste", "categoria": self.eletrica.id, "preco": 10},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_ct03_listagem_exibe_somente_ativos(self):
         """CT03 / RN14: servicos inativos nao aparecem na listagem."""
@@ -164,7 +189,10 @@ class CategoriaAPITests(APITestCase):
         """UC07: visitante consulta categorias sem token."""
         resp = self.client.get(CATEGORIAS_URL)
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(resp.data), 1)
+        slugs = {item["slug"] for item in resp.data}
+        self.assertIn("diarista", slugs)
+        # As 8 categorias padrao sao criadas pela migracao 0004
+        self.assertTrue({"eletrica", "hidraulica", "limpeza"} <= slugs)
 
     def test_categorias_sao_somente_leitura(self):
         resp = self.client.post(CATEGORIAS_URL, {"nome": "Nova"}, format="json")

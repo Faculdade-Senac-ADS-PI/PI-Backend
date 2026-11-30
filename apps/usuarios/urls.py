@@ -20,6 +20,7 @@ from rest_framework_simplejwt.views import (
     TokenVerifyView,
 )
 
+from .serializers import LoginEmailSerializer
 from .views import AlterarSenhaView, PerfilView, RegistroView
 
 
@@ -34,7 +35,14 @@ from .views import AlterarSenhaView, PerfilView, RegistroView
     ),
 )
 class LoginView(TokenObtainPairView):
-    """View de login - gera tokens JWT de acesso e refresh."""
+    """View de login - gera tokens JWT de acesso e refresh.
+
+    Limitada a 5 tentativas por minuto por IP (escopo "login") para
+    dificultar ataques de forca bruta.
+    """
+
+    serializer_class = LoginEmailSerializer
+    throttle_scope = "login"
 
 
 @extend_schema_view(
@@ -50,6 +58,8 @@ class LoginView(TokenObtainPairView):
 class RefreshView(TokenRefreshView):
     """View de renovacao do access token."""
 
+    throttle_scope = "token"
+
 
 @extend_schema_view(
     post=extend_schema(
@@ -60,6 +70,8 @@ class RefreshView(TokenRefreshView):
 )
 class VerifyView(TokenVerifyView):
     """View de verificacao de token."""
+
+    throttle_scope = "token"
 
 
 urlpatterns = [
