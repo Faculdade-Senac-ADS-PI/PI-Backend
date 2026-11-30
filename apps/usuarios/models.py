@@ -51,6 +51,7 @@ class Usuario(AbstractUser):
 
     class TipoUsuario(models.TextChoices):
         """Opcoes de tipo de usuario."""
+        CLIENTE = "cliente", "Cliente"
         PROFISSIONAL = "profissional", "Profissional"
         EMPRESA = "empresa", "Empresa"
 
@@ -65,7 +66,7 @@ class Usuario(AbstractUser):
         max_length=20,
         choices=TipoUsuario.choices,
         default=TipoUsuario.PROFISSIONAL,
-        help_text="Tipo de usuario: profissional ou empresa",
+        help_text="Tipo de usuario: cliente, profissional ou empresa",
         verbose_name="Tipo de Usuario",
     )
 
@@ -100,6 +101,24 @@ class Usuario(AbstractUser):
         verbose_name="Foto de Perfil",
     )
 
+    profissao = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        help_text="Profissao ou especialidade exibida no perfil (ex.: Eletricista)",
+        verbose_name="Profissao",
+    )
+    anos_experiencia = models.PositiveSmallIntegerField(
+        blank=True,
+        null=True,
+        help_text="Anos de experiencia na area",
+        verbose_name="Anos de experiencia",
+    )
+    aceitando_pedidos = models.BooleanField(
+        default=True,
+        help_text="Se o profissional aceita novos pedidos de contratacao",
+        verbose_name="Aceitando pedidos",
+    )
     data_nascimento = models.DateField(
         blank=True,
         null=True,
@@ -116,6 +135,14 @@ class Usuario(AbstractUser):
         """Retorna o nome completo ou email do usuario."""
         nome_completo = self.get_full_name()
         return nome_completo if nome_completo else self.email
+
+    @property
+    def eh_prestador(self):
+        """Profissionais e empresas podem publicar servicos."""
+        return self.tipo_usuario in (
+            self.TipoUsuario.PROFISSIONAL,
+            self.TipoUsuario.EMPRESA,
+        )
 
     @property
     def quantidade_servicos(self):

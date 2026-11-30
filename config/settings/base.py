@@ -19,11 +19,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 # A chave secreta NUNCA deve ser commitada no versionamento.
-# Ela e carregada do arquivo .env
-SECRET_KEY = config(
-    "SECRET_KEY",
-    default="django-insecure-mude-esta-chave-em-producao",
-)
+# Ela e carregada do arquivo .env (ou das variaveis de ambiente do servidor).
+# Sem valor padrao aqui: development.py define uma chave so para uso local
+# e production.py exige que a variavel exista.
+SECRET_KEY = config("SECRET_KEY", default="")
 
 # Application definition
 # Lista de aplicacoes Django instaladas neste projeto
@@ -46,6 +45,7 @@ INSTALLED_APPS = [
     "apps.core",  # Utilidades compartilhadas
     "apps.usuarios",  # Gerenciamento de usuarios
     "apps.servicos",  # Gerenciamento de servicos
+    "apps.contratacoes",  # Contratacoes e avaliacoes
 ]
 
 # Middleware - processam requisicoes/respostas em ordem
@@ -102,6 +102,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Define o modelo de usuario customizado para o projeto
 AUTH_USER_MODEL = "usuarios.Usuario"
 
+# Login por e-mail (ou nome de usuario) - ver apps/usuarios/backends.py
+AUTHENTICATION_BACKENDS = ["apps.usuarios.backends.EmailOuUsuarioBackend"]
+
 # Internationalization
 LANGUAGE_CODE = "pt-br"
 TIME_ZONE = "America/Sao_Paulo"
@@ -146,15 +149,26 @@ REST_FRAMEWORK = {
     # Gerador de schema OpenAPI para documentacao
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # Throttling: limitacao de taxa de requisicoes
+    # - anon/user: limite geral por IP (visitante) ou por usuario logado
+    # - login/registro/contratacao: limites mais rigidos nas rotas sensiveis
+    #   (aplicados com throttle_scope nas views)
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "100/hour",
-        "user": "1000/hour",
-        "login": "5/min",
+        "anon": config("THROTTLE_ANON", default="600/hour"),
+        "user": config("THROTTLE_USER", default="2000/hour"),
+        "login": config("THROTTLE_LOGIN", default="5/min"),
+        "registro": config("THROTTLE_REGISTRO", default="10/hour"),
+        "token": config("THROTTLE_TOKEN", default="30/min"),
+        "contratacao": config("THROTTLE_CONTRATACAO", default="30/hour"),
     },
+    # Quantos proxies existem na frente da API (Render = 1).
+    # Sem isso, o IP do cliente pode ser forjado pelo cabecalho
+    # X-Forwarded-For e o rate limit deixa de funcionar.
+    "NUM_PROXIES": config("NUM_PROXIES", default=None, cast=lambda v: int(v) if v not in (None, "") else None),
     # Handler de excecoes customizado
     "EXCEPTION_HANDLER": "apps.core.exceptions.handler_excecao_customizado",
 }
@@ -181,7 +195,7 @@ SIMPLE_JWT = {
 # drf-spectacular - Configuracao do gerador de documentacao OpenAPI
 # ---------------------------------------------------------------------------
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Plataforma de Servicos API",
+    "TITLE": "ChamaServ API",
     "DESCRIPTION": (
         "API REST para plataforma de divulgacao e venda de servicos. "
         "Permite que profissionais e empresas publiquem seus servicos "
@@ -210,6 +224,8 @@ SPECTACULAR_SETTINGS = {
         {"name": "usuarios", "description": "Gerenciamento de perfis de usuarios"},
         {"name": "servicos", "description": "CRUD de servicos"},
         {"name": "categorias", "description": "Listagem de categorias de servicos"},
+        {"name": "profissionais", "description": "Catalogo publico de profissionais"},
+        {"name": "contratacoes", "description": "Pedidos de contratacao e avaliacoes"},
     ],
     # Configuracoes do Swagger UI
     "SWAGGER_UI_SETTINGS": {
@@ -222,11 +238,39 @@ SPECTACULAR_SETTINGS = {
 # ---------------------------------------------------------------------------
 # CORS - Configuracao de acesso cross-origin
 # ---------------------------------------------------------------------------
+# Somente os enderecos listados aqui podem chamar a API pelo navegador.
+# Em producao, coloque apenas o dominio do frontend (ex.: Vercel).
+# Observacao: CORS so vale para navegadores; a protecao da API contra
+# outros clientes vem do JWT, das permissoes e do rate limit.
+def separar_lista(valor):
+    return [item.strip() for item in valor.split(",") if item.strip()]
+
+
 CORS_ALLOWED_ORIGINS = config(
     "CORS_ALLOWED_ORIGINS",
-    default="http://localhost:3000",
-    cast=lambda v: [s.strip() for s in v.split(",")],
+    default="http://localhost:5173,http://127.0.0.1:5173",
+    cast=separar_lista,
 )
+CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=separar_lista)
+
+# ---------------------------------------------------------------------------
+# Cache - usado pelo rate limit (contagem de requisicoes)
+# ---------------------------------------------------------------------------
+# Em producao e trocado por um cache no banco, compartilhado entre os
+# processos do gunicorn (ver production.py).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Rotas sensiveis
+# ---------------------------------------------------------------------------
+# Caminho do painel administrativo (troque em producao para dificultar
+# ataques automatizados) e se a documentacao Swagger fica publica.
+ADMIN_URL = config("ADMIN_URL", default="admin/")
+API_DOCS_PUBLICAS = config("API_DOCS_PUBLICAS", default=True, cast=bool)
 
 # ---------------------------------------------------------------------------
 # Imagens - Tamanhos maximos para upload

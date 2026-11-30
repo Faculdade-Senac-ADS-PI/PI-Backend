@@ -5,6 +5,7 @@
 # Variáveis de ambiente (contem segredos - NUNCA versionar!)
 .env
 .env.*
+!.env.example
 
 # Ambiente virtual Python
 .venv/

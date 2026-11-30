@@ -9,6 +9,7 @@ import uuid
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils.text import slugify
 
 
 class Categoria(models.Model):
@@ -46,11 +47,19 @@ class Categoria(models.Model):
         verbose_name="Descricao",
     )
 
+    slug = models.SlugField(
+        max_length=60,
+        unique=True,
+        null=True,
+        blank=True,
+        help_text="Identificador usado nas URLs do site (ex.: eletrica)",
+        verbose_name="Slug",
+    )
     icone = models.CharField(
-        max_length=10,
+        max_length=30,
         blank=True,
         default="",
-        help_text="Emoji ou icone representativo da categoria",
+        help_text="Nome do icone exibido no site (ex.: zap, droplets)",
         verbose_name="Icone",
     )
 
@@ -62,6 +71,16 @@ class Categoria(models.Model):
     def __str__(self):
         """Retorna o nome da categoria."""
         return self.nome
+
+    def save(self, *args, **kwargs):
+        """Gera o slug a partir do nome, se nao for informado."""
+        if not self.slug:
+            base = slugify(self.nome)[:55] or "categoria"
+            slug, n = base, 2
+            while Categoria.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug, n = f"{base}-{n}", n + 1
+            self.slug = slug
+        super().save(*args, **kwargs)
 
 
 class Servico(models.Model):
@@ -184,7 +203,7 @@ class Servico(models.Model):
         return self.titulo
 
     @property
-    def preco_formatado(self):
+    def preco_formatado(self) -> str:
         """Retorna o preco formatado como moeda brasileira."""
         if self.preco is None:
             return "A combinar"

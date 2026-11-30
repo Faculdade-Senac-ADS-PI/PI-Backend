@@ -13,6 +13,16 @@ from rest_framework import serializers
 from .models import Categoria, Servico
 
 
+def url_da_foto(usuario, request=None):
+    """URL absoluta da foto de perfil (ou None)."""
+    if not usuario.foto_perfil:
+        return None
+    url = usuario.foto_perfil.url
+    if request is not None and url.startswith("/"):
+        return request.build_absolute_uri(url)
+    return url
+
+
 class CategoriaSerializer(serializers.ModelSerializer):
     """
     Serializer para leitura de categorias.
@@ -34,14 +44,32 @@ class CategoriaSerializer(serializers.ModelSerializer):
     """
 
     quantidade_servicos = serializers.SerializerMethodField()
+    quantidade_profissionais = serializers.SerializerMethodField()
 
     class Meta:
         model = Categoria
-        fields = ["id", "nome", "descricao", "icone", "quantidade_servicos"]
+        fields = [
+            "id",
+            "slug",
+            "nome",
+            "descricao",
+            "icone",
+            "quantidade_servicos",
+            "quantidade_profissionais",
+        ]
 
     def get_quantidade_servicos(self, obj) -> int:
         """Conta quantos servicos ativos existem nesta categoria."""
         return obj.servicos.filter(ativo=True).count()
+
+    def get_quantidade_profissionais(self, obj) -> int:
+        """Numero de profissionais com servico ativo na categoria."""
+        return (
+            obj.servicos.filter(ativo=True, usuario__is_active=True)
+            .values("usuario")
+            .distinct()
+            .count()
+        )
 
 
 class ServicoListSerializer(serializers.ModelSerializer):
@@ -105,9 +133,7 @@ class ServicoListSerializer(serializers.ModelSerializer):
             "id": str(usuario.id),
             "nome": usuario.get_full_name() or usuario.username,
             "tipo_usuario": usuario.tipo_usuario,
-            "foto_perfil": (
-                usuario.foto_perfil.url if usuario.foto_perfil else None
-            ),
+            "foto_perfil": url_da_foto(usuario, self.context.get("request")),
         }
 
 
@@ -158,11 +184,10 @@ class ServicoDetailSerializer(serializers.ModelSerializer):
             "id": str(usuario.id),
             "nome": usuario.get_full_name() or usuario.username,
             "tipo_usuario": usuario.tipo_usuario,
+            "profissao": usuario.profissao,
             "bio": usuario.bio,
             "telefone": usuario.telefone,
-            "foto_perfil": (
-                usuario.foto_perfil.url if usuario.foto_perfil else None
-            ),
+            "foto_perfil": url_da_foto(usuario, self.context.get("request")),
             "quantidade_servicos": usuario.quantidade_servicos,
         }
 

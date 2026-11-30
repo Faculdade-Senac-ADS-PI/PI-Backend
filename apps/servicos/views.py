@@ -15,7 +15,9 @@ O ViewSet automaticamente gera os endpoints:
 """
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
+from django.db.models import Q
 from rest_framework import filters, status, viewsets
+from rest_framework.exceptions import NotAuthenticated, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
@@ -98,7 +100,8 @@ class ServicoViewSet(viewsets.ModelViewSet):
         GET /api/v1/servicos/?search=desenvolvimento&categoria=1&ordering=preco
     """
 
-    permission_classes = [IsAuthenticated, EhDonoOuLeitura]
+    # Leitura publica; criar exige login; editar/remover so o dono
+    permission_classes = [EhDonoOuLeitura]
     filterset_class = ServicoFilter
     search_fields = ["titulo", "descricao"]
     ordering_fields = ["preco", "criado_em", "titulo"]
@@ -111,9 +114,12 @@ class ServicoViewSet(viewsets.ModelViewSet):
         Otimiza as queries usando select_related para evitar
         o problema N+1 (uma query extra por servico).
         """
-        return Servico.objects.filter(
-            ativo=True
-        ).select_related("usuario", "categoria")
+        consulta = Servico.objects.select_related("usuario", "categoria")
+        usuario = self.request.user
+        if self.action != "list" and usuario.is_authenticated:
+            # O dono tambem enxerga (e edita) os proprios servicos inativos
+            return consulta.filter(Q(ativo=True) | Q(usuario=usuario))
+        return consulta.filter(ativo=True, usuario__is_active=True)
 
     def get_serializer_class(self):
         """
@@ -136,7 +142,38 @@ class ServicoViewSet(viewsets.ModelViewSet):
         O campo 'usuario' e definido automaticamente a partir
         do usuario que esta fazendo a requisicao.
         """
+        if not self.request.user.eh_prestador:
+            raise PermissionDenied(
+                "Apenas profissionais e empresas podem publicar servicos."
+            )
         serializer.save(usuario=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        """Cria e devolve o servico completo (com id), para o front navegar."""
+        entrada = self.get_serializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        self.perform_create(entrada)
+        saida = ServicoDetailSerializer(entrada.instance, context=self.get_serializer_context())
+        return Response(saida.data, status=status.HTTP_201_CREATED)
+
+    def update(self, request, *args, **kwargs):
+        """Atualiza e devolve o servico completo."""
+        super().update(request, *args, **kwargs)
+        instancia = self.get_queryset().get(pk=self.get_object().pk)
+        return Response(
+            ServicoDetailSerializer(instancia, context=self.get_serializer_context()).data
+        )
+
+    def perform_destroy(self, instance):
+        """
+        Remove o servico. Se ele ja tiver contratacoes, apenas desativa,
+        para preservar o historico e as avaliacoes.
+        """
+        if instance.contratacoes.exists():
+            instance.ativo = False
+            instance.save(update_fields=["ativo", "atualizado_em"])
+        else:
+            instance.delete()
 
     @extend_schema(
         summary="Meus servicos",
@@ -154,6 +191,8 @@ class ServicoViewSet(viewsets.ModelViewSet):
         os servicos do usuario autenticado.
         """
         meus = request.query_params.get("meus", "false").lower() == "true"
+        if meus and not request.user.is_authenticated:
+            raise NotAuthenticated("Entre na sua conta para ver os seus servicos.")
 
         if meus:
             # Retorna apenas servicos do usuario (incluindo inativos)

@@ -53,6 +53,7 @@ class RegistroView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegistroSerializer
     permission_classes = [AllowAny]
+    throttle_scope = "registro"
 
 
 @extend_schema_view(
@@ -69,8 +70,17 @@ class RegistroView(generics.CreateAPIView):
         ),
         tags=["usuarios"],
     ),
+    delete=extend_schema(
+        summary="Excluir minha conta (LGPD)",
+        description=(
+            "Apaga os dados pessoais do usuario e desativa a conta. "
+            "Pedidos e avaliacoes ficam anonimizados para preservar o "
+            "historico da outra parte."
+        ),
+        tags=["usuarios"],
+    ),
 )
-class PerfilView(generics.RetrieveUpdateAPIView):
+class PerfilView(generics.RetrieveUpdateDestroyAPIView):
     """
     View de perfil do usuario autenticado.
 
@@ -80,6 +90,7 @@ class PerfilView(generics.RetrieveUpdateAPIView):
     Metodos aceitos:
         - GET: Retorna os dados do perfil
         - PATCH: Atualiza parcialmente o perfil
+        - DELETE: Exclui a conta (direito de eliminacao, LGPD art. 18)
     """
 
     serializer_class = UsuarioSerializer
@@ -93,6 +104,10 @@ class PerfilView(generics.RetrieveUpdateAPIView):
         o usuario que esta fazendo a requisicao (request.user).
         """
         return self.request.user
+
+    def perform_destroy(self, instance):
+        """Exclui a conta anonimizando os dados (ver anonimizar_usuario)."""
+        anonimizar_usuario(instance)
 
 
 @extend_schema_view(
@@ -139,3 +154,32 @@ class AlterarSenhaView(APIView):
             {"mensagem": "Senha alterada com sucesso."},
             status=status.HTTP_200_OK,
         )
+
+
+def anonimizar_usuario(usuario):
+    """
+    Remove os dados pessoais e desativa a conta.
+
+    A linha do usuario continua existindo (sem dados pessoais) para que os
+    pedidos e as avaliacoes da outra parte nao sejam apagados junto.
+    """
+    import uuid
+
+    if usuario.foto_perfil:
+        usuario.foto_perfil.delete(save=False)
+    marcador = uuid.uuid4().hex[:12]
+    usuario.username = f"removido-{marcador}"
+    usuario.email = f"removido-{marcador}@anonimo.invalid"
+    usuario.first_name = "Usuario"
+    usuario.last_name = "removido"
+    usuario.telefone = ""
+    usuario.bio = ""
+    usuario.endereco = ""
+    usuario.profissao = ""
+    usuario.anos_experiencia = None
+    usuario.data_nascimento = None
+    usuario.aceitando_pedidos = False
+    usuario.is_active = False
+    usuario.set_unusable_password()
+    usuario.save()
+    usuario.servicos.update(ativo=False)

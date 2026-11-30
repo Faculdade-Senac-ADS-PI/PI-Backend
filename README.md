@@ -111,6 +111,7 @@ projetointegrador2/
 |--------|----------|-----------|------|
 | `GET` | `/api/v1/auth/profile/` | Ver perfil do usuario logado | ✅ |
 | `PATCH` | `/api/v1/auth/profile/` | Atualizar perfil do usuario | ✅ |
+| `DELETE` | `/api/v1/auth/profile/` | Excluir a conta (LGPD, anonimiza os dados) | ✅ |
 | `POST` | `/api/v1/auth/change-password/` | Alterar senha | ✅ |
 
 ### Servicos
@@ -130,7 +131,29 @@ projetointegrador2/
 | `GET` | `/api/v1/categorias/` | Listar categorias | ❌ |
 | `GET` | `/api/v1/categorias/{id}/` | Detalhar categoria | ❌ |
 
+### Profissionais e estatisticas (publicos)
+
+| Metodo | Endpoint | Descricao | Auth |
+|--------|----------|-----------|------|
+| `GET` | `/api/v1/profissionais/` | Catalogo com filtros `categoria`, `cidade`, `search`, `nota_min`, `ordering` | ❌ |
+| `GET` | `/api/v1/profissionais/{id}/` | Perfil publico com servicos e avaliacoes | ❌ |
+| `GET` | `/api/v1/estatisticas/` | Numeros reais da plataforma | ❌ |
+
+### Contratacoes e avaliacoes
+
+| Metodo | Endpoint | Descricao | Auth |
+|--------|----------|-----------|------|
+| `GET` | `/api/v1/contratacoes/` | Meus pedidos (`?papel=cliente\|profissional`, `?status=`) | ✅ |
+| `POST` | `/api/v1/contratacoes/` | Pedir um servico | ✅ |
+| `POST` | `/api/v1/contratacoes/{id}/aceitar/` | Profissional aceita | ✅ |
+| `POST` | `/api/v1/contratacoes/{id}/recusar/` | Profissional recusa | ✅ |
+| `POST` | `/api/v1/contratacoes/{id}/concluir/` | Profissional conclui | ✅ |
+| `POST` | `/api/v1/contratacoes/{id}/cancelar/` | Cliente cancela | ✅ |
+| `POST` | `/api/v1/contratacoes/{id}/avaliar/` | Cliente avalia (nota 1 a 5, so apos concluir) | ✅ |
+
 ### Documentacao
+
+Em producao o Swagger fica fechado (libere com `API_DOCS_PUBLICAS=True`).
 
 | Endpoint | Descricao |
 |----------|-----------|
@@ -159,11 +182,11 @@ uv pip install -r requirements.txt
 copy .env.example .env  # Windows
 # cp .env.example .env  # Linux/Mac
 
-# 5. Aplicar migracoes
+# 5. Aplicar migracoes (ja cria as 8 categorias do site)
 python manage.py migrate
 
-# 6. Carregar categorias iniciais
-python manage.py loaddata categorias
+# 6. (Opcional) Perfis ficticios para testar a busca
+python manage.py popular_demo
 
 # 7. Criar usuario administrador
 python manage.py createsuperuser
@@ -171,6 +194,8 @@ python manage.py createsuperuser
 # 8. Iniciar servidor
 python manage.py runserver
 ```
+
+Para publicar (Supabase + Render + Vercel), veja [DEPLOY.md](DEPLOY.md).
 
 Para instrucoes detalhadas, veja [docs/guia_setup.md](docs/guia_setup.md).
 

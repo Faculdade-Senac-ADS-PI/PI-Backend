@@ -11,6 +11,7 @@ Importante: Senhas NUNCA sao retornadas nas respostas da API.
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 User = get_user_model()
 
@@ -68,15 +69,19 @@ class RegistroSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "tipo_usuario",
+            "telefone",
+            "endereco",
         ]
         extra_kwargs = {
             "first_name": {"required": True},
-            "last_name": {"required": True},
+            "last_name": {"required": False, "allow_blank": True},
+            "username": {"required": False},
         }
 
     def validate_email(self, value):
-        """Verifica se o email ja esta em uso."""
-        if User.objects.filter(email=value).exists():
+        """Verifica se o email ja esta em uso (sem diferenciar maiusculas)."""
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("Este email ja esta em uso.")
         return value
 
@@ -103,6 +108,12 @@ class RegistroSerializer(serializers.ModelSerializer):
         """
         # Remove a confirmacao de senha (nao e campo do modelo)
         validated_data.pop("password2")
+
+        # Sem username informado, usa o proprio e-mail (o login e por e-mail)
+        if not validated_data.get("username"):
+            validated_data["username"] = validated_data["email"]
+            if User.objects.filter(username__iexact=validated_data["username"]).exists():
+                raise serializers.ValidationError({"email": "Este email ja esta em uso."})
 
         # Cria o usuario com create_user (hash automatico)
         usuario = User.objects.create_user(**validated_data)
@@ -156,11 +167,14 @@ class UsuarioSerializer(serializers.ModelSerializer):
             "bio",
             "endereco",
             "foto_perfil",
+            "profissao",
+            "anos_experiencia",
+            "aceitando_pedidos",
             "data_nascimento",
             "date_joined",
             "quantidade_servicos",
         ]
-        read_only_fields = ["id", "email", "date_joined"]
+        read_only_fields = ["id", "email", "username", "date_joined"]
 
     def get_quantidade_servicos(self, obj) -> int:
         return obj.quantidade_servicos
@@ -223,3 +237,50 @@ class AlterarSenhaSerializer(serializers.Serializer):
         user.set_password(self.validated_data["nova_password"])
         user.save()
         return user
+
+
+class LoginEmailSerializer(TokenObtainPairSerializer):
+    """
+    Login com e-mail e senha.
+
+    Recebe {"email": "...", "password": "..."} e devolve os tokens
+    {"access": "...", "refresh": "..."}. Tambem aceita "username" no lugar
+    do e-mail, por compatibilidade. Mensagem de erro unica para nao revelar
+    se o e-mail existe.
+    """
+
+    username_field = "email"
+
+    default_error_messages = {
+        "no_active_account": "E-mail ou senha incorretos.",
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["email"] = serializers.CharField(required=False, allow_blank=True)
+        self.fields["username"] = serializers.CharField(
+            required=False, allow_blank=True, write_only=True
+        )
+
+    def validate(self, attrs):
+        from django.contrib.auth import authenticate
+        from django.contrib.auth.models import update_last_login
+        from rest_framework import exceptions
+        from rest_framework_simplejwt.settings import api_settings
+
+        identificador = (attrs.get("email") or attrs.get("username") or "").strip()
+        if not identificador:
+            raise serializers.ValidationError({"email": "Informe o e-mail."})
+
+        self.user = authenticate(
+            self.context.get("request"), email=identificador, password=attrs.get("password")
+        )
+        if not api_settings.USER_AUTHENTICATION_RULE(self.user):
+            raise exceptions.AuthenticationFailed(
+                self.error_messages["no_active_account"], "no_active_account"
+            )
+
+        refresh = self.get_token(self.user)
+        if api_settings.UPDATE_LAST_LOGIN:
+            update_last_login(None, self.user)
+        return {"refresh": str(refresh), "access": str(refresh.access_token)}
