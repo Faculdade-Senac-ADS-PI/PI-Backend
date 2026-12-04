@@ -22,6 +22,12 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.chamaserv.core.LimitadorTaxa;
+import br.com.chamaserv.servicos.Categoria;
+import br.com.chamaserv.servicos.CategoriaRepository;
+import br.com.chamaserv.servicos.CategoriaService;
+import br.com.chamaserv.servicos.Servico;
+import br.com.chamaserv.servicos.ServicoRepository;
+import br.com.chamaserv.servicos.TipoPreco;
 import br.com.chamaserv.usuarios.JwtService;
 import br.com.chamaserv.usuarios.TipoUsuario;
 import br.com.chamaserv.usuarios.Usuario;
@@ -110,6 +116,33 @@ public abstract class TesteApi {
         u.setTipoUsuario(tipo);
         u.setFirstName(primeiroNome);
         return usuarios.saveAndFlush(u);
+    }
+
+    @Autowired
+    protected ServicoRepository servicos;
+    @Autowired
+    protected CategoriaRepository categoriasRepo;
+    @Autowired
+    protected CategoriaService categorias;
+
+    /** Uma das 8 categorias padrão pelo slug (ex.: "eletrica"). */
+    protected Categoria categoria(String slug) {
+        return categoriasRepo.findAll().stream().filter(c -> slug.equals(c.getSlug())).findFirst().orElseThrow();
+    }
+
+    /** Cria um serviço direto no banco. Sem preço, o serviço fica "a combinar". */
+    protected Servico criarServico(Usuario dono, String titulo, String descricao, Categoria categoria,
+            String preco, String localizacao, boolean ativo) {
+        Servico s = new Servico();
+        s.setUsuario(dono);
+        s.setTitulo(titulo);
+        s.setDescricao(descricao);
+        s.setCategoria(categoria);
+        s.setPreco(preco == null ? null : new java.math.BigDecimal(preco));
+        s.setTipoPreco(preco == null ? TipoPreco.A_COMBINAR : TipoPreco.FIXO);
+        s.setLocalizacao(localizacao);
+        s.setAtivo(ativo);
+        return servicos.saveAndFlush(s);
     }
 
     /**
