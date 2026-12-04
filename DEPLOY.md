@@ -70,6 +70,8 @@ do Postgres no Railway (ou o editor de tabelas do Supabase).
 | Imagem Docker sobe | constrói o `Dockerfile`, sobe a API em modo produção com um Postgres, espera o health check, confere as 8 categorias, o Swagger fechado e o 401 em rota protegida |
 | CI OK | resume os dois acima: é o único check a exigir |
 
+O workflow `pr-titulo.yml` valida o título do PR (padrão semântico, veja [docs/versionamento.md](docs/versionamento.md)); exija também o check **Título semântico**.
+
 **CD**: o deploy é feito pelo próprio Railway a cada push na `main`. Para ele só publicar código que passou no CI:
 
 1. **GitHub → Settings → Branches → Add rule** para `main`: marque *Require a pull request before merging* e *Require status checks to pass*, e escolha o check **CI OK**.

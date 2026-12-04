@@ -1,5 +1,7 @@
 # ChamaServ — API REST
 
+![versão](https://img.shields.io/badge/vers%C3%A3o-2.0.0-blue) ![versionamento](https://img.shields.io/badge/SemVer-2.0.0-informational) ![commits](https://img.shields.io/badge/commits-Conventional%20Commits-brightgreen)
+
 Backend da plataforma de divulgação e contratação de serviços autônomos (no estilo GetNinjas e LinkedIn).
 Profissionais e empresas publicam serviços; clientes buscam, pedem e avaliam.
 
@@ -89,6 +91,18 @@ Todos sob `/api/v1/`. Exemplos com `curl` em [docs/exemplos_uso.md](docs/exemplo
 Erros seguem sempre o formato `{"erro": true, "status_code": 400, "mensagem": "...", "detalhes": {...}}`.
 Listas vêm paginadas (`count`, `total_pages`, `current_page`, `next`, `previous`, `results`; `page` e `page_size`, máximo 100).
 
+## Versionamento e convenções
+
+A versão atual é **2.0.0**, a primeira após a migração para Java. O padrão daqui em diante:
+
+- **Versões**: [Versionamento Semântico](https://semver.org/lang/pt-BR/) (`MAJOR.MINOR.PATCH`), com tags `vX.Y.Z`.
+- **Commits e títulos de PR**: [Conventional Commits](https://www.conventionalcommits.org/pt-br/) (`feat(servicos): ...`,
+  `fix(contratacoes): ...`, `docs: ...`). O CI reprova PR com título fora do padrão.
+- **Merge**: *Squash and merge*, para a `main` ficar sempre no padrão.
+
+Detalhes, tabela de tipos e como lançar uma versão em [docs/versionamento.md](docs/versionamento.md).
+O histórico das versões está no [CHANGELOG.md](CHANGELOG.md).
+
 ## Publicação
 
 Railway (Docker) + Postgres. Passo a passo em [DEPLOY.md](DEPLOY.md).
@@ -96,7 +110,8 @@ Railway (Docker) + Postgres. Passo a passo em [DEPLOY.md](DEPLOY.md).
 ## Documentação
 
 - [docs/guia_setup.md](docs/guia_setup.md): instalação e ambiente de desenvolvimento
-- [docs/arquitetura.md](docs/arquitetura.md): como o código está organizado e por quê, a Clean Architecture de `contratacoes`, os testes de arquitetura e sugestões de evolução (Hexagonal, Spring Modulith, CQRS)
+- [docs/versionamento.md](docs/versionamento.md): versões, commits e PRs semânticos
+- [docs/arquitetura.md](docs/arquitetura.md): como o código está organizado e por quê, a Clean Architecture de `contratacoes`, os testes de arquitetura e refatorações pendentes e sugestões de evolução (Hexagonal, Spring Modulith, CQRS)
 - [docs/exemplos_uso.md](docs/exemplos_uso.md): chamadas de exemplo
 - [FUTURAS_INCREMENTACOES.md](FUTURAS_INCREMENTACOES.md): roadmap
 

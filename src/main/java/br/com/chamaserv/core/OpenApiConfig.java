@@ -1,5 +1,7 @@
 package br.com.chamaserv.core;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -15,11 +17,13 @@ import io.swagger.v3.oas.models.tags.Tag;
 public class OpenApiConfig {
 
     @Bean
-    OpenAPI chamaservOpenApi() {
+    OpenAPI chamaservOpenApi(ObjectProvider<BuildProperties> build) {
+        // A versão vem do pom.xml (única fonte da verdade); fora do Maven (ex.: algumas IDEs) cai em "dev".
+        String versao = build.getIfAvailable() == null ? "dev" : build.getObject().getVersion();
         return new OpenAPI()
                 .info(new Info()
                         .title("ChamaServ API")
-                        .version("1.0.0")
+                        .version(versao)
                         .description("API REST para plataforma de divulgação e venda de serviços. "
                                 + "Permite que profissionais e empresas publiquem seus serviços "
                                 + "e que clientes encontrem e contratem profissionais."))

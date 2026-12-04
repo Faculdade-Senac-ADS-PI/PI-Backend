@@ -17,6 +17,7 @@ class DocumentacaoTest extends TesteApi {
         mvc.perform(get("/api/schema/"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("ChamaServ API"))
+                .andExpect(jsonPath("$.info.version").value(org.hamcrest.Matchers.matchesRegex("\\d+\\.\\d+\\.\\d+.*")))
                 .andExpect(jsonPath("$.paths['/api/v1/servicos/']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/profissionais/']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/contratacoes/{id}/avaliar/']").exists())

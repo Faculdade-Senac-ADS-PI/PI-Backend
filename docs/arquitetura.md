@@ -90,6 +90,28 @@ domínio, ou fizer a camada web chamar a infraestrutura direto, **o build quebra
 compilando e os outros testes passando. Assim a arquitetura deixa de ser um desenho que se perde com o tempo
 e vira uma regra que o próprio projeto cobra.
 
+## Refatorações pendentes
+
+Só `contratacoes` está em Clean Architecture. O restante segue o estilo em camadas (Controller → Service →
+Repository) e tem pontos que valem refatoração. Em ordem de valor:
+
+| # | Pendência | Por quê | Sugestão |
+|---|---|---|---|
+| 1 | **`UsuarioService` faz coisa demais** | concentra cadastro, perfil, foto, troca de senha e exclusão LGPD numa classe só | casos de uso (`RegistrarUsuario`, `AtualizarPerfil`, `AnonimizarConta`...); regra de senha e validação de imagem no domínio |
+| 2 | **`ServicoService` mistura filtros, validação e regra** | "preço fixo exige preço" e a visibilidade de serviço inativo estão no meio do código de consulta | separar domínio (`Servico`) de consulta (filtros e listagem) |
+| 3 | **Acoplamento entre módulos por SQL** | consultas nativas olham tabelas de outro módulo: `ServicoRepository.temContratacoes` lê `contratacoes`; `UsuarioRepository` lê e altera `servicos`; `ConsultaProfissionais` junta `contratacoes` e `avaliacoes` | portas (como `ServicoConsulta`) ou eventos de domínio |
+| 4 | **Entidades anêmicas** | `Usuario` e `Servico` são só getters e setters; as regras vivem nos services | mover comportamento para o domínio |
+| 5 | **Validação manual e corpos como `Map`** | `Campos`/`Validador` repetem as mensagens do DRF campo a campo, e o Swagger fica sem os campos das requisições | records tipados de entrada, mantendo mensagens e a ordem das checagens |
+| 6 | **ArchUnit cobre só `contratacoes`** | as regras de dependência não valem para os outros módulos | estender as regras conforme cada módulo migrar; uma regra "um módulo não importa o interior de outro" já pode valer para todos |
+
+Pequenos (não são de arquitetura):
+
+- a limpeza de `tokens_revogados` só acontece a cada renovação de token;
+- o limitador de requisições é em memória, então só serve para uma instância.
+
+**Ordem sugerida** (um PR pequeno por módulo): `usuarios` (1), depois `servicos` (2 e 3) e, por fim, os tipos de
+entrada (5). Cada passo deve manter os testes de API passando sem alteração, como foi feito em `contratacoes`.
+
 ## Sugestões de evolução da arquitetura
 
 Ideias para estudar e aplicar quando o projeto crescer. Nenhuma é obrigatória.
