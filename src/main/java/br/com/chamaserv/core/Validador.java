@@ -31,6 +31,11 @@ public final class Validador {
         return !erros.isEmpty();
     }
 
+    /** Os erros acumulados, no formato de "detalhes" da resposta. */
+    public Map<String, Object> erros() {
+        return erros;
+    }
+
     public boolean temErro(String campo) {
         return erros.containsKey(campo);
     }

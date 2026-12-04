@@ -25,8 +25,14 @@ class CoreTest extends TesteApi {
     }
 
     @Test
+    void rotaInexistenteSemLoginResponde401() throws Exception {
+        // Só as rotas públicas são abertas; o resto pede login antes de dizer se existe.
+        mvc.perform(get("/api/v1/nada-aqui/")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void rotaInexistenteResponde404SemMensagem() throws Exception {
-        mvc.perform(get("/api/v1/nada-aqui/"))
+        mvc.perform(get("/api/v1/nada-aqui/").with(como(criarUsuario("ana", "ana@email.com"))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.erro").value(true))
                 .andExpect(jsonPath("$.status_code").value(404))
