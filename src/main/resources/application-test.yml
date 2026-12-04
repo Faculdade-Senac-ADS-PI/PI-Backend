@@ -1,0 +1,9 @@
+# Testes: o Postgres vem do Testcontainers (ver TestcontainersConfiguration), então não há datasource aqui.
+chamaserv:
+  # Nos testes cada cenário zera os contadores; os limites reais ficam valendo.
+  fotos:
+    pasta-local: target/fotos-teste
+logging:
+  level:
+    org.springframework.web: WARN
+    org.hibernate: WARN

@@ -65,3 +65,15 @@ pytest_cache/
 
 # Ambiente UV
 uv.lock
+
+# ============================================================
+# Java / Maven (Spring Boot)
+# ============================================================
+target/
+HELP.md
+.mvn/wrapper/maven-wrapper.jar
+.classpath
+.project
+.settings/
+*.iml
+fotos-locais/

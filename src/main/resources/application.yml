@@ -1,0 +1,61 @@
+# Configuração comum a todos os ambientes.
+# Perfis: dev (padrão, Postgres do docker compose), prod (Render + Supabase), test (Testcontainers).
+spring:
+  application:
+    name: chamaserv-api
+  profiles:
+    default: dev
+  jackson:
+    # A API devolve JSON em snake_case (ex.: first_name), igual ao Django.
+    property-naming-strategy: SNAKE_CASE
+  servlet:
+    multipart:
+      # O site limita a foto em 5 MB; o limite exato é conferido no código.
+      max-file-size: 6MB
+      max-request-size: 7MB
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+
+server:
+  port: ${PORT:8000}
+  # Atrás do proxy do Render, usa X-Forwarded-* para montar as URLs absolutas.
+  forward-headers-strategy: framework
+
+chamaserv:
+  # Chave HMAC (HS256) que assina os JWT. Em produção é obrigatória (variável SECRET_KEY).
+  secret-key: ${SECRET_KEY:chave-somente-para-desenvolvimento-troque-em-producao-0123456789}
+  # Origens que podem chamar a API pelo navegador (separadas por vírgula).
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  cors-liberar-tudo: ${CORS_LIBERAR_TUDO:false}
+  # Swagger (/api/docs/). Em produção fica fechado, a menos que API_DOCS_PUBLICAS=true.
+  api-docs-publicas: ${API_DOCS_PUBLICAS:true}
+  limites:
+    anon: ${THROTTLE_ANON:600/hour}
+    user: ${THROTTLE_USER:2000/hour}
+    login: ${THROTTLE_LOGIN:5/min}
+    registro: ${THROTTLE_REGISTRO:10/hour}
+    token: ${THROTTLE_TOKEN:30/min}
+    contratacao: ${THROTTLE_CONTRATACAO:30/hour}
+    # Quantos proxies existem na frente da API (Render = 1). Define qual IP do X-Forwarded-For vale.
+    num-proxies: ${NUM_PROXIES:0}
+  fotos:
+    # Em desenvolvimento as fotos ficam em disco; em produção, no bucket S3 (Supabase Storage).
+    pasta-local: ${FOTOS_PASTA:fotos-locais}
+    bucket: ${STORAGE_BUCKET:}
+    endpoint-url: ${STORAGE_ENDPOINT_URL:}
+    region: ${STORAGE_REGION:us-east-1}
+    access-key: ${STORAGE_ACCESS_KEY:}
+    secret-key: ${STORAGE_SECRET_KEY:}
+    dominio-publico: ${STORAGE_PUBLIC_DOMAIN:}
+
+logging:
+  pattern:
+    console: "[%d{yyyy-MM-dd HH:mm:ss}] %-5level %logger{36} %msg%n"
