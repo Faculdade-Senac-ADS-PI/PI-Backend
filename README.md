@@ -39,7 +39,7 @@ src/main/java/br/com/chamaserv/
 ├── core/          # erro padrão, paginação, segurança, rate limit, fotos, Swagger
 ├── usuarios/      # cadastro, login, tokens, perfil
 ├── servicos/      # serviços, categorias, catálogo de profissionais, estatísticas
-├── contratacoes/  # pedidos, ações e avaliações
+├── contratacoes/  # pedidos e avaliações, em Clean Architecture (dominio, aplicacao, infraestrutura, web)
 └── demo/          # perfis fictícios para demonstração
 src/main/resources/
 ├── application.yml (+ -dev, -prod, -test)
@@ -96,7 +96,7 @@ Railway (Docker) + Postgres. Passo a passo em [DEPLOY.md](DEPLOY.md).
 ## Documentação
 
 - [docs/guia_setup.md](docs/guia_setup.md): instalação e ambiente de desenvolvimento
-- [docs/arquitetura.md](docs/arquitetura.md): como o código está organizado e por quê
+- [docs/arquitetura.md](docs/arquitetura.md): como o código está organizado e por quê, a Clean Architecture de `contratacoes`, os testes de arquitetura e sugestões de evolução (Hexagonal, Spring Modulith, CQRS)
 - [docs/exemplos_uso.md](docs/exemplos_uso.md): chamadas de exemplo
 - [FUTURAS_INCREMENTACOES.md](FUTURAS_INCREMENTACOES.md): roadmap
 

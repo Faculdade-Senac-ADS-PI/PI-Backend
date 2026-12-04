@@ -1,12 +1,12 @@
-package br.com.chamaserv.contratacoes;
+package br.com.chamaserv.contratacoes.dominio;
+
+import static br.com.chamaserv.contratacoes.dominio.StatusContratacao.ACEITA;
+import static br.com.chamaserv.contratacoes.dominio.StatusContratacao.CANCELADA;
+import static br.com.chamaserv.contratacoes.dominio.StatusContratacao.CONCLUIDA;
+import static br.com.chamaserv.contratacoes.dominio.StatusContratacao.PENDENTE;
+import static br.com.chamaserv.contratacoes.dominio.StatusContratacao.RECUSADA;
 
 import java.util.Set;
-
-import static br.com.chamaserv.contratacoes.StatusContratacao.ACEITA;
-import static br.com.chamaserv.contratacoes.StatusContratacao.CANCELADA;
-import static br.com.chamaserv.contratacoes.StatusContratacao.CONCLUIDA;
-import static br.com.chamaserv.contratacoes.StatusContratacao.PENDENTE;
-import static br.com.chamaserv.contratacoes.StatusContratacao.RECUSADA;
 
 /**
  * Ações que mudam o status de um pedido: de quais status partem, para qual vão e quem pode fazer.
@@ -17,22 +17,6 @@ public enum Acao {
     RECUSAR("recusar", Set.of(PENDENTE), RECUSADA, Papel.PROFISSIONAL),
     CONCLUIR("concluir", Set.of(ACEITA), CONCLUIDA, Papel.PROFISSIONAL),
     CANCELAR("cancelar", Set.of(PENDENTE, ACEITA), CANCELADA, Papel.CLIENTE);
-
-    /** O lado do pedido em que a pessoa está. */
-    public enum Papel {
-        CLIENTE("cliente"),
-        PROFISSIONAL("profissional");
-
-        private final String valor;
-
-        Papel(String valor) {
-            this.valor = valor;
-        }
-
-        public String valor() {
-            return valor;
-        }
-    }
 
     private final String nome;
     private final Set<StatusContratacao> origens;

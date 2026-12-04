@@ -1,4 +1,4 @@
-package br.com.chamaserv.contratacoes.dto;
+package br.com.chamaserv.contratacoes.web;
 
 import java.util.List;
 import java.util.UUID;

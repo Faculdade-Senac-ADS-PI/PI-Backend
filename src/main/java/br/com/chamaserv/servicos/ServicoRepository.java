@@ -29,6 +29,10 @@ public interface ServicoRepository extends JpaRepository<Servico, UUID>, JpaSpec
             """)
     List<Servico> buscarAtivosDosUsuarios(@Param("ids") Collection<UUID> ids);
 
+    /** Serviços pelos ids, já com a categoria carregada. */
+    @Query("select s from Servico s join fetch s.categoria where s.id in :ids")
+    List<Servico> buscarComCategoria(@Param("ids") Collection<UUID> ids);
+
     @Query("select s from Servico s join fetch s.usuario join fetch s.categoria where s.id = :id")
     Optional<Servico> buscarCompleto(@Param("id") UUID id);
 

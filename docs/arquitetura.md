@@ -22,7 +22,7 @@ Controller  →  Service  →  Repository  →  Banco
 | `core` | Erro padrão (`ErroApi`, `ErroHandler`), paginação, `SecurityConfig`, limite de requisições, armazenamento de fotos, Swagger |
 | `usuarios` | `Usuario`, login/cadastro/tokens (`AuthService`, `JwtService`), perfil e exclusão LGPD |
 | `servicos` | `Servico`, `Categoria`, catálogo de profissionais (consulta SQL) e estatísticas |
-| `contratacoes` | `Contratacao`, `Avaliacao`, ações do pedido |
+| `contratacoes` | Pedidos e avaliações, em **Clean Architecture** (veja a seção abaixo) |
 | `demo` | Gera perfis fictícios (`--popular-demo`) |
 
 Dentro de cada pacote: `*Controller` (rotas), `*Service` (regras), `*Repository` (Spring Data), entidades JPA
@@ -37,6 +37,74 @@ e `dto/` com as respostas (Java `record`).
    `login`, `registro`, `token` e criar contratação.
 4. **Controller → Service**: as regras de negócio e as validações ficam nos services.
 5. **Erros** viram sempre `{"erro": true, "status_code": N, "mensagem": "...", "detalhes": {...}}`.
+
+## Clean Architecture no módulo de contratações
+
+O módulo `contratacoes` é o exemplo de Clean Architecture do projeto. Os outros (`usuarios`, `servicos`) seguem
+o estilo mais simples em camadas (Controller → Service → Repository). Dá para comparar os dois e decidir
+se vale migrar os demais.
+
+```
+contratacoes/
+├── dominio/          # regras de negócio em Java puro (sem Spring, sem JPA)
+├── aplicacao/        # casos de uso + portas (interfaces)
+├── infraestrutura/   # adaptadores: JPA, leitura de outros módulos, transação
+└── web/              # controller, mapeamento para o JSON
+```
+
+**A regra de dependência** (as setas apontam para quem é conhecido; nunca o contrário):
+
+```
+web ──────────────► aplicacao ──► dominio
+infraestrutura ───► aplicacao ──► dominio
+```
+
+| Camada | O que tem | Quem ela conhece |
+|---|---|---|
+| `dominio` | `Contratacao` (aceitar, recusar, concluir, cancelar, avaliar), `Avaliacao`, `Acao`, `Papel`, `StatusContratacao`, `ContratacaoExcecao` | só Java |
+| `aplicacao` | um caso de uso por classe (`CriarContratacao`, `ExecutarAcao`, `AvaliarContratacao`, `DetalharContratacao`, `ListarContratacoes`) e as **portas** (`ContratacaoRepositorio`, `AvaliacaoRepositorio`, `ServicoConsulta`, `PessoaConsulta`, `Transacao`) | só o domínio |
+| `infraestrutura` | `ContratacaoEntity` (formato de gravação), repositórios JPA, `ServicoConsultaJpa`, `PessoaConsultaJpa`, `TransacaoSpring`, `ContratacoesConfig` | tudo (é a borda) |
+| `web` | `ContratacaoController`, `ContratacaoMapeador`, `ContratacaoResponse` | aplicação e domínio |
+
+Para quem vem de C#: `dominio` é o *Domain*, `aplicacao` é o *Application* (cada caso de uso faz o papel de um
+*handler* do MediatR), `infraestrutura` é o *Infrastructure* e `web` é o *Presentation* (a Web API).
+
+Como o domínio é Java puro, as regras são testadas em milissegundos, sem subir Spring nem banco
+(`ContratacaoDominioTest`). Os testes de API (`ContratacaoTest`) continuam valendo como prova de que o
+comportamento externo não mudou.
+
+Detalhes de projeto:
+
+- A camada de aplicação **não tem anotações do Spring**. Os casos de uso são ligados aos adaptadores em
+  `ContratacoesConfig`, e a transação entra pela porta `Transacao`.
+- O módulo conversa com `usuarios` e `servicos` só pelas portas `PessoaConsulta` e `ServicoConsulta`
+  (a entidade JPA guarda ids simples, sem depender de classes de outros módulos).
+- O domínio lança `ContratacaoExcecao` (sem noção de HTTP); o controller a traduz para 404, 403 ou 400.
+- Custo: mais classes (por exemplo, o pedido existe como classe de domínio e como entidade JPA). Em troca,
+  as regras ficam isoladas, testáveis e trocar de banco ou de framework mexe só na borda.
+
+### Testes de arquitetura (ArchUnit)
+
+`ArquiteturaTest` transforma a regra de dependência em testes. Se alguém importar uma classe do Spring no
+domínio, ou fizer a camada web chamar a infraestrutura direto, **o build quebra**, mesmo com o código
+compilando e os outros testes passando. Assim a arquitetura deixa de ser um desenho que se perde com o tempo
+e vira uma regra que o próprio projeto cobra.
+
+## Sugestões de evolução da arquitetura
+
+Ideias para estudar e aplicar quando o projeto crescer. Nenhuma é obrigatória.
+
+| Alternativa | O que é | Quando vale a pena |
+|---|---|---|
+| **Estender a Clean Architecture** aos outros módulos | Repetir o padrão de `contratacoes` em `servicos` e `usuarios` | Quando as regras de negócio desses módulos ficarem mais ricas (hoje são, em grande parte, cadastros) |
+| **Arquitetura Hexagonal** (portas e adaptadores) | A mesma ideia de fundo da Clean Architecture, com outro vocabulário: o núcleo expõe *portas* e o mundo externo se liga por *adaptadores*. O módulo de contratações já usa portas e adaptadores, então já está bem perto | Quando o foco for trocar facilmente as integrações (banco, armazenamento de fotos, e-mail, pagamento) |
+| **Modular Monolith com Spring Modulith** | Cada pacote vira um módulo com fronteira verificada: só a API pública de um módulo pode ser usada pelos outros, a comunicação pode ser por eventos (`ContratacaoConcluida`) e há documentação gerada dos módulos | Para manter um único deploy, mas com módulos bem separados (e, no futuro, poder extraí-los em serviços) |
+| **CQRS** (separar leitura e escrita) | Escritas passam pelas regras do domínio; leituras usam consultas direto no banco, sem montar objetos de domínio | Quando as telas de listagem forem pesadas. O projeto já faz algo parecido: o catálogo de profissionais lê por SQL com agregações, e as escritas passam pelas entidades |
+| **Eventos de domínio** | Em vez de um módulo chamar o outro, ele publica um fato ("pedido concluído") e quem se interessa reage (notificar por e-mail, recalcular nota) | Ao criar notificações, chat ou pagamentos, para não acoplar os módulos |
+
+Uma sequência sensata de aprendizado: (1) completar a Clean Architecture nos módulos que tiverem regras mais
+ricas, (2) adicionar o Spring Modulith para verificar as fronteiras entre módulos, (3) usar eventos de domínio
+quando surgirem as notificações.
 
 ## Segurança
 

@@ -1,10 +1,6 @@
-package br.com.chamaserv.contratacoes;
+package br.com.chamaserv.contratacoes.dominio;
 
 import java.util.Arrays;
-import java.util.List;
-
-import jakarta.persistence.AttributeConverter;
-import jakarta.persistence.Converter;
 
 /**
  * Situação de um pedido de contratação.
@@ -41,25 +37,8 @@ public enum StatusContratacao {
         return rotulo;
     }
 
+    /** Converte o texto; devolve null se não for um status conhecido. */
     public static StatusContratacao de(String valor) {
         return Arrays.stream(values()).filter(s -> s.valor.equals(valor)).findFirst().orElse(null);
-    }
-
-    public static List<String> valores() {
-        return Arrays.stream(values()).map(StatusContratacao::valor).toList();
-    }
-
-    @Converter(autoApply = true)
-    public static class Conversor implements AttributeConverter<StatusContratacao, String> {
-
-        @Override
-        public String convertToDatabaseColumn(StatusContratacao status) {
-            return status == null ? null : status.valor;
-        }
-
-        @Override
-        public StatusContratacao convertToEntityAttribute(String valor) {
-            return valor == null ? null : de(valor);
-        }
     }
 }
