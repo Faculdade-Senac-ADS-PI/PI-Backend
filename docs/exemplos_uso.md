@@ -10,7 +10,7 @@ Cada exemplo inclui o comando completo e a resposta esperada.
 Antes de testar, inicie o servidor:
 
 ```bash
-python manage.py runserver
+.mvnw spring-boot:run
 ```
 
 ---

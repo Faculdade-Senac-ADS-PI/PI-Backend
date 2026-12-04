@@ -1,287 +1,94 @@
-# Arquitetura do Projeto
+# Arquitetura
 
-Documentacao tecnica sobre a estrutura, modelos, fluxos e decisoes de design do projeto.
-
----
-
-## Visao Geral da Arquitetura
+## Visão geral
 
 ```
-┌──────────────────────────────────────────────────────────┐
-│                      CLIENTE                             │
-│              (App mobile, Web frontend)                  │
-│                   ou curl/Postman                        │
-└──────────────────────┬───────────────────────────────────┘
-                       │ HTTP/HTTPS
-                       ▼
-┌──────────────────────────────────────────────────────────┐
-│                    API REST                               │
-│                                                          │
-│  ┌─────────────┐  ┌──────────────┐  ┌────────────────┐  │
-│  │    Auth      │  │   Servicos   │  │   Categorias   │  │
-│  │  (JWT)       │  │   (CRUD)     │  │   (Leitura)    │  │
-│  └──────┬──────┘  └──────┬───────┘  └───────┬────────┘  │
-│         │                │                  │            │
-│  ┌──────┴────────────────┴──────────────────┴───────┐   │
-│  │              DRF + SimpleJWT + Spectacular        │   │
-│  └──────────────────────┬───────────────────────────┘   │
-│                         │                                │
-│  ┌──────────────────────┴───────────────────────────┐   │
-│  │                  Django ORM                       │   │
-│  └──────────────────────┬───────────────────────────┘   │
-└─────────────────────────┼────────────────────────────────┘
-                          │
-                          ▼
-              ┌───────────────────────┐
-              │   PostgreSQL / SQLite  │
-              │       (banco)         │
-              └───────────────────────┘
+Frontend (React)  ──HTTP/JSON──►  API Spring Boot  ──JDBC──►  PostgreSQL
+                                        │
+                                        └── fotos ──► disco (dev) | Supabase Storage via S3 (prod)
 ```
 
----
-
-## Modelos de Dados
-
-### Diagrama de Relacionamentos
+Um único serviço, organizado **por domínio** (um pacote por assunto), em camadas simples:
 
 ```
-┌─────────────────────┐       ┌─────────────────────────┐
-│      Usuario        │       │        Servico           │
-├─────────────────────┤       ├─────────────────────────┤
-│ id (UUID, PK)       │◄──┐   │ id (UUID, PK)           │
-│ email (unique)      │   │   │ titulo                  │
-│ username            │   │   │ descricao               │
-│ password            │   │   │ preco (nullable)        │
-│ first_name          │   │   │ tipo_preco              │
-│ last_name           │   │   │ localizacao             │
-│ tipo_usuario        │   │   │ ativo (bool)            │
-│ telefone            │   │   │ criado_em               │
-│ bio                 │   │   │ atualizado_em           │
-│ endereco            │   │   ├─────────────────────────┤
-│ foto_perfil         │   │   │ usuario_id (FK) ────────┤──┐
-│ data_nascimento     │   │   │ categoria_id (FK) ──────┤─┐│
-│ date_joined         │   │   └─────────────────────────┘ ││
-└─────────────────────┘   │                               ││
-                          │   ┌─────────────────────────┐ ││
-                          │   │      Categoria          │ ││
-                          │   ├─────────────────────────┤ ││
-                          │   │ id (int, PK)            │ ││
-                          │   │ nome (unique)           │◄┘│
-                          │   │ descricao               │  │
-                          │   │ icone                   │  │
-                          │   └─────────────────────────┘  │
-                          │                                │
-                          └────────────────────────────────┘
-                          Relacao: 1:N (1 usuario -> N servicos)
+Controller  →  Service  →  Repository  →  Banco
+(HTTP)         (regras)    (consultas)
 ```
 
-### Modelo Usuario
+## Pacotes (`br.com.chamaserv`)
 
-Herda de `AbstractUser` do Django, adicionando campos para a plataforma.
-
-**Caracteristicas:**
-- Login por **email** (ao inves de username padrao)
-- **UUID** como chave primaria (mais seguro que autoincrement)
-- Dois tipos: `profissional` e `empresa`
-- Propriedade `quantidade_servicos` (computada)
-
-**Decisao de design:** Usar UUID ao inves de Integer ID evita enumeracao
-de IDs por atacantes e facilita distribuicao em futuros microservicos.
-
-### Modelo Servico
-
-Representa um servico publicado por um usuario na plataforma.
-
-**Campos:**
-- `preco` e `nullable` (para servicos "a combinar")
-- `ativo` permite desativar sem remover
-- `auto_now_add` em `criado_em` e `auto_now` em `atualizado_em`
-- Relacao CASCADE com Usuario (se remover usuario, remove servicos)
-- Relacao PROTECT com Categoria (nao permite remover categoria com servicos)
-
-### Modelo Categoria
-
-Categorias sao gerenciadas pelo Django Admin, nao pela API.
-A fixture `categorias.json` carrega 8 categorias iniciais.
-
----
-
-## Fluxos Principais
-
-### Fluxo 1: Cadastro e Login
-
-```
-┌─────────┐     POST /register/      ┌─────────┐
-│ Cliente │ ──────────────────────── │  API    │
-│         │  email, senha, dados     │         │
-│         │ ◄────────────────────── │         │
-│         │  { id, email, ... }      │         │
-│         │                          │         │
-│         │     POST /login/         │         │
-│         │ ──────────────────────── │         │
-│         │  email + password        │         │
-│         │ ◄────────────────────── │         │
-│         │  { access, refresh }     │         │
-└─────────┘                          └─────────┘
-
-tokens gerados:
-  - access token:  60 minutos (curto, seguranca)
-  - refresh token: 7 dias (longo, conveniencia)
-```
-
-### Fluxo 2: Criacao de Servico
-
-```
-┌─────────┐  POST /servicos/    ┌─────────┐     ┌─────────┐
-│ Cliente │ ────────────────── │  API    │ ──  │  Banco  │
-│         │  titulo, preco,    │         │     │         │
-│         │  categoria, token  │         │     │         │
-│         │ ◄───────────────── │         │ ◄── │         │
-│         │  { servico criado }│         │     │         │
-└─────────┘                    └─────────┘     └─────────┘
-
-Permissoes:
-  - Precisa estar autenticado (token JWT)
-  - O campo usuario e definido automaticamente pelo servidor
-```
-
-### Fluxo 3: Busca com Filtros
-
-```
-┌─────────┐  GET /servicos/?search=web&categoria=1  ┌─────────┐
-│ Cliente │ ─────────────────────────────────────── │  API    │
-│         │ ◄───────────────────────────────────── │         │
-│         │  { count, results: [...], ... }         │         │
-└─────────┘                                        └─────────┘
-
-Filtros disponiveis:
-  - search: busca no titulo e descricao
-  - categoria: ID da categoria
-  - tipo_preco: "fixo" ou "a_combinar"
-  - localizacao: busca por localizacao
-  - preco_min / preco_max: faixa de preco
-  - autor: UUID do autor
-  - ordering: "preco", "-preco", "criado_em", "-criado_em"
-  - meus: "true" (apenas servicos do usuario logado)
-```
-
-### Fluxo 4: Renovacao de Token
-
-```
-┌─────────┐  POST /token/refresh/   ┌─────────┐
-│ Cliente │ ─────────────────────── │  API    │
-│         │  { refresh: "..." }     │         │
-│         │ ◄───────────────────── │         │
-│         │  { access: "novo..." }  │         │
-└─────────┘                         └─────────┘
-
-Com ROTATE_REFRESH_TOKENS=True:
-  - O refresh token antigo e invalidado
-  - Um novo refresh token e emitido
-  - Garante que cada refresh token e usado apenas 1x
-```
-
----
-
-## Estrutura de Configuracao
-
-### Settings Split (base/dev/prod)
-
-```
-config/settings/
-├── base.py          # Configs compartilhadas (INSTALLED_APPS, REST_FRAMEWORK, etc.)
-├── development.py   # DEBUG=True, CORS aberto, SQLite/PostgreSQL, logs no console
-└── production.py    # DEBUG=False, HTTPS, seguranca reforcada, logs em arquivo
-```
-
-**Como funciona:** `manage.py` carrega o modulo definido em `DJANGO_SETTINGS_MODULE`.
-O arquivo `development.py` ou `production.py` importa tudo do `base.py` e sobrescreve
-apenas o necessario.
-
-### Autenticacao JWT
-
-```
-Login:
-  POST /auth/login/ → { access, refresh }
-
-Requisicoes autenticadas:
-  GET /servicos/ -H "Authorization: Bearer <access_token>"
-
-Refresh:
-  POST /auth/token/refresh/ → { access }
-
-Logout (revogacao):
-  POST /auth/token/refresh/ com o token antigo (blacklist)
-```
-
-### Tratamento de Erros
-
-Todas as respostas de erro seguem o formato padronizado:
-
-```json
-{
-  "erro": true,
-  "status_code": 400,
-  "mensagem": "Erro de validacao",
-  "detalhes": {
-    "email": ["Este email ja esta em uso."]
-  }
-}
-```
-
----
-
-## Paginacao
-
-Formato padrao das respostas de listagem:
-
-```json
-{
-  "count": 100,
-  "total_pages": 5,
-  "current_page": 1,
-  "next": "http://127.0.0.1:8000/api/v1/servicos/?page=2",
-  "previous": null,
-  "results": [...]
-}
-```
-
-Parametros aceitos: `page` e `page_size` (maximo 100).
-
----
-
-## Seguranca
-
-| Aspecto | Implementacao |
+| Pacote | O que tem |
 |---|---|
-| Senhas | Hashing automatico via Django (`create_user`) |
-| JWT | Access token curto (60 min), refresh token rotativo |
-| CORS | Origens especificas configuraveis |
-| HTTPS | Obrigatorio em producao |
-| Debug | False em producao |
-| Secrets | Em variaveis de ambiente (.env), nunca no codigo |
-| Throttling | 100 req/hora (anonimo), 1000 req/hora (autenticado) |
-| Admin | Protegido por autenticacao Django |
+| `core` | Erro padrão (`ErroApi`, `ErroHandler`), paginação, `SecurityConfig`, limite de requisições, armazenamento de fotos, Swagger |
+| `usuarios` | `Usuario`, login/cadastro/tokens (`AuthService`, `JwtService`), perfil e exclusão LGPD |
+| `servicos` | `Servico`, `Categoria`, catálogo de profissionais (consulta SQL) e estatísticas |
+| `contratacoes` | `Contratacao`, `Avaliacao`, ações do pedido |
+| `demo` | Gera perfis fictícios (`--popular-demo`) |
 
----
+Dentro de cada pacote: `*Controller` (rotas), `*Service` (regras), `*Repository` (Spring Data), entidades JPA
+e `dto/` com as respostas (Java `record`).
 
-## Decisoes de Design
+## Como uma requisição é tratada
 
-### Por que UUID ao inves de Integer ID?
-- Seguranca: impossivel enumerar IDs
-- Privacidade: nao expoe a quantidade de registros
-- Distribuicao: funcional em arquiteturas distribuidas
+1. **CORS e cabeçalhos de segurança** (Spring Security).
+2. **Leitura do token** (`Authorization: Bearer ...`): o JWT é validado e vira o `Usuario` logado.
+   Token inválido ou expirado responde **401** (o frontend só renova o token quando recebe 401).
+3. **Limite de requisições** (`FiltroLimiteRequisicoes`): anônimo por IP, logado por usuário, mais limites de
+   `login`, `registro`, `token` e criar contratação.
+4. **Controller → Service**: as regras de negócio e as validações ficam nos services.
+5. **Erros** viram sempre `{"erro": true, "status_code": N, "mensagem": "...", "detalhes": {...}}`.
 
-### Por que SQLite em dev e PostgreSQL em prod?
-- SQLite: zero configuracao, funciona imediatamente
-- PostgreSQL: prod-ready, suporta transacoes, concorrencia, JSON fields
+## Segurança
 
-### Por que drf-spectacular ao inves de drf-yasg?
-- drf-spectacular: OpenAPI 3.x (padrao atual)
-- drf-yasg: OpenAPI 2.0 (descontinuado)
-- drf-spectacular: melhor inferencia de tipos, mais ativo
+- Senhas com **BCrypt**. Login por e-mail ou username, sem diferenciar maiúsculas; a mensagem de erro é a
+  mesma exista ou não o e-mail (e o tempo de resposta também, para não revelar contas).
+- **JWT**: access (60 min) e refresh (7 dias). O refresh gira a cada renovação e o antigo vai para a tabela
+  `tokens_revogados`. O refresh não vale como access e vice-versa.
+- Conta excluída/desativada perde o acesso na hora, mesmo com token válido.
+- **Contato** (telefone/e-mail) só aparece depois que o profissional aceita o pedido.
+- **Fotos**: o tipo vem dos bytes do arquivo (não do nome), a imagem é decodificada, o limite é 5 MB e o nome
+  gravado é aleatório.
+- Rotas públicas: login, cadastro, health e leitura de serviços, categorias, profissionais e estatísticas.
 
-### Por que email-based login?
-- Mais intuitivo que username para plataformas profissionais
-- Padrao em apps modernos (LinkedIn, GetNinjas)
-- email e unico por usuario, username e auxiliar
+## Banco de dados
+
+Esquema em `src/main/resources/db/migration` (Flyway). Tabelas: `usuarios`, `categorias`, `servicos`,
+`contratacoes`, `avaliacoes`, `tokens_revogados`.
+
+- Uma avaliação por contratação (chave única) e nota entre 1 e 5 (constraint).
+- Serviço com contratações não é apagado, só desativado (`ativo = false`).
+- Excluir a conta **anonimiza** o usuário em vez de apagar a linha, para não perder o histórico da outra parte.
+- Mudou o esquema? Crie um arquivo novo `V3__descricao.sql`. **Nunca edite** um já aplicado.
+
+## Fluxo de uma contratação
+
+```
+pendente ──(profissional aceita)──► aceita ──(profissional conclui)──► concluida ──(cliente avalia)
+   │                                  │
+   ├─(profissional recusa)► recusada  └─(cliente cancela)► cancelada
+   └─(cliente cancela)────► cancelada
+```
+
+Cada ação confere, nesta ordem: o pedido existe e a pessoa participa (404), a pessoa tem o papel certo (403),
+o status permite a ação (400). A linha do pedido é travada no banco durante a ação, para duas pessoas agindo ao
+mesmo tempo passarem uma de cada vez.
+
+## Decisões
+
+| Decisão | Motivo |
+|---|---|
+| Rotas com `/` no fim (`/api/v1/servicos/`) | o frontend já chama assim |
+| JSON em `snake_case` | compatibilidade com o frontend |
+| Catálogo de profissionais em SQL | agrega notas, totais e preço mínimo e ordena por eles numa consulta só |
+| Contadores do limite de requisições em memória | roda uma instância só |
+| Sem painel de administração | o `/admin` era do Django; use a aba de dados do Postgres |
+
+## Diferenças em relação à versão Django
+
+A API foi comparada lado a lado com a versão Django (101 chamadas): 97 respostas idênticas. As diferenças são
+intencionais:
+
+- o cadastro sempre exige `email` (o Django aceitava sem e-mail se houvesse username, e dava erro 500 sem os dois);
+- mensagens de mínimo/máximo com a grafia corrigida (o Django escrevia "Certifque-se");
+- o nome do arquivo da foto é aleatório (o Django mantinha o original);
+- PATCH parcial de serviço usa o preço já salvo (o Django exigia reenviar o preço).
