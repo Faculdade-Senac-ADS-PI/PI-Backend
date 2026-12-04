@@ -23,7 +23,6 @@ import br.com.chamaserv.usuarios.UsuarioRepository;
 
 /**
  * Cria perfis de DEMONSTRAÇÃO para testar o site localmente ou na apresentação
- * (equivale ao "manage.py popular_demo" do Django).
  *
  * Como usar (com o banco do docker compose ligado):
  *   ./mvnw spring-boot:run -Dspring-boot.run.arguments=--popular-demo     cria os perfis

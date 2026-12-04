@@ -16,7 +16,7 @@ import br.com.chamaserv.TesteApi;
 import br.com.chamaserv.usuarios.TipoUsuario;
 import br.com.chamaserv.usuarios.Usuario;
 
-/** Catálogo público de profissionais e estatísticas (porta de test_profissionais.py do Django). */
+/** Catálogo público de profissionais e estatísticas (porta da versão anterior da API). */
 class ProfissionalTest extends TesteApi {
 
     private static final String URL = "/api/v1/profissionais/";
@@ -215,8 +215,8 @@ class ProfissionalTest extends TesteApi {
     }
 
     @Test
-    void notaMediaArredondaComoOPython() {
-        // round(4.25, 1) == 4.2 e round(4.35, 1) == 4.3 no Python (metade para o par, valor binário exato)
+    void notaMediaArredondaMetadeParaOPar() {
+        // round(4.25, 1) == 4.2 e round(4.35, 1) == 4.3 (metade para o par, valor binário exato)
         org.assertj.core.api.Assertions.assertThat(ProfissionalService.arredondar(4.25)).isEqualTo(4.2);
         org.assertj.core.api.Assertions.assertThat(ProfissionalService.arredondar(4.35)).isEqualTo(4.3);
         org.assertj.core.api.Assertions.assertThat(ProfissionalService.arredondar(4.0 / 3 * 3)).isEqualTo(4.0);

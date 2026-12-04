@@ -6,8 +6,7 @@ import java.util.Map;
  * Erro de negócio que vira uma resposta JSON padronizada:
  * {"erro": true, "status_code": N, "mensagem": "...", "detalhes": {...}}
  *
- * Equivale às exceções do DRF (ValidationError, PermissionDenied, NotFound...)
- * tratadas por apps/core/exceptions.py no Django.
+ * Lançado pelas regras de negócio e convertido em resposta pelo ErroHandler.
  */
 public class ErroApi extends RuntimeException {
 

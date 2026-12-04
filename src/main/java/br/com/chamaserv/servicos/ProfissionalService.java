@@ -193,7 +193,7 @@ public class ProfissionalService {
     // --------------------------------------------------------------- utilidades
 
     /**
-     * Arredonda a nota para 1 casa como o round() do Python (metade para o par, sobre o valor binário).
+     * Arredonda a nota para 1 casa (metade para o par, sobre o valor binário, como na versão anterior da API).
      * Devolve null quando não há nota.
      */
     static Double arredondar(Double nota) {

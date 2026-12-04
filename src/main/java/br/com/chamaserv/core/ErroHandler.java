@@ -19,7 +19,7 @@ import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
- * Padroniza o formato de erro de toda a API (equivale a apps/core/exceptions.py):
+ * Padroniza o formato de erro de toda a API:
  * {"erro": true, "status_code": 400, "mensagem": "...", "detalhes": {...}}
  */
 @RestControllerAdvice

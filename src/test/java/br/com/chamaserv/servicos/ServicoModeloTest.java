@@ -11,7 +11,7 @@ import br.com.chamaserv.TesteApi;
 import br.com.chamaserv.core.Fmt;
 import br.com.chamaserv.usuarios.Usuario;
 
-/** Categoria e Servico no banco (porta de test_models.py do Django). */
+/** Categoria e Servico no banco (porta da versão anterior da API). */
 class ServicoModeloTest extends TesteApi {
 
     @Test

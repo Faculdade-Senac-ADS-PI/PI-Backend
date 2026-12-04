@@ -1,18 +1,9 @@
 # Fora da imagem: o que não faz parte da aplicação ou é recriado no build.
 .git
 .github
-.venv
 target
 fotos-locais
-*.sqlite3
+docs
 .env
 .env.*
 !.env.example
-
-# Código antigo (Django), removido da branch no fim da migração
-apps
-config
-manage.py
-requirements.txt
-docs
-__pycache__

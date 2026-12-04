@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Configurações próprias do ChamaServ (prefixo "chamaserv" no application.yml).
- * Equivalem às variáveis lidas com python-decouple no settings do Django.
+ * Valores lidos do application.yml e de variáveis de ambiente.
  */
 @ConfigurationProperties("chamaserv")
 public record ChamaservProperties(
