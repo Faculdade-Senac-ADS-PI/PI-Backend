@@ -1,5 +1,7 @@
 package br.com.chamaserv.servicos;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,6 +20,14 @@ public interface ServicoRepository extends JpaRepository<Servico, UUID>, JpaSpec
     @Override
     @EntityGraph(attributePaths = {"usuario", "categoria"})
     Page<Servico> findAll(Specification<Servico> filtro, Pageable paginacao);
+
+    /** Serviços ativos dos usuários informados, do mais antigo para o mais novo, já com a categoria. */
+    @Query("""
+            select s from Servico s join fetch s.categoria
+            where s.usuario.id in :ids and s.ativo = true
+            order by s.criadoEm asc, s.id asc
+            """)
+    List<Servico> buscarAtivosDosUsuarios(@Param("ids") Collection<UUID> ids);
 
     @Query("select s from Servico s join fetch s.usuario join fetch s.categoria where s.id = :id")
     Optional<Servico> buscarCompleto(@Param("id") UUID id);

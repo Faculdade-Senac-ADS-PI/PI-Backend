@@ -125,6 +125,23 @@ public abstract class TesteApi {
     @Autowired
     protected CategoriaService categorias;
 
+    @Autowired
+    protected org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    /** Cria uma contratação direto no banco (status: pendente, aceita, recusada, cancelada ou concluida). */
+    protected java.util.UUID criarContratacaoSql(Servico servico, Usuario cliente, String status) {
+        java.util.UUID id = java.util.UUID.randomUUID();
+        jdbc.update("insert into contratacoes (id, servico_id, cliente_id, profissional_id, mensagem, status) "
+                        + "values (?, ?, ?, ?, 'Instalar tomadas', ?)",
+                id, servico.getId(), cliente.getId(), servico.getUsuario().getId(), status);
+        return id;
+    }
+
+    protected void criarAvaliacaoSql(java.util.UUID contratacaoId, int nota, String comentario) {
+        jdbc.update("insert into avaliacoes (contratacao_id, nota, comentario) values (?, ?, ?)",
+                contratacaoId, nota, comentario);
+    }
+
     /** Uma das 8 categorias padrão pelo slug (ex.: "eletrica"). */
     protected Categoria categoria(String slug) {
         return categoriasRepo.findAll().stream().filter(c -> slug.equals(c.getSlug())).findFirst().orElseThrow();

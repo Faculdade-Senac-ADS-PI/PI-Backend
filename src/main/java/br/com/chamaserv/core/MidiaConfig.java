@@ -15,9 +15,12 @@ public class MidiaConfig implements WebMvcConfigurer {
         this.props = props;
     }
 
+    /** Com STORAGE_BUCKET configurado as fotos vão para o S3 (Supabase); sem ele, para o disco. */
     @Bean
     ArmazenamentoFotos armazenamentoFotos() {
-        // O armazenamento S3 (Supabase) entra no Dia 4; até lá tudo fica em disco.
+        if (props.fotos().usaS3()) {
+            return new ArmazenamentoS3(props.fotos());
+        }
         return new ArmazenamentoLocal(props.fotos().pastaLocal());
     }
 

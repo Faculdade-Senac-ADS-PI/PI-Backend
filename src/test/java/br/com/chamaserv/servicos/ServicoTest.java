@@ -13,8 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 import br.com.chamaserv.TesteApi;
 import br.com.chamaserv.usuarios.TipoUsuario;
@@ -24,9 +22,6 @@ import br.com.chamaserv.usuarios.Usuario;
 class ServicoTest extends TesteApi {
 
     private static final String URL = "/api/v1/servicos/";
-
-    @Autowired
-    JdbcTemplate jdbc;
 
     Usuario dono;
     Usuario outro;

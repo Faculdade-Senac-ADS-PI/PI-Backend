@@ -172,7 +172,12 @@ public class UsuarioService {
 
     /** URL absoluta da foto de perfil, ou null. */
     public String urlDaFoto(Usuario u) {
-        return u.getFotoPerfil() == null || u.getFotoPerfil().isBlank() ? null : fotos.url(u.getFotoPerfil());
+        return urlDaChave(u.getFotoPerfil());
+    }
+
+    /** URL absoluta de uma foto a partir da chave guardada no banco (ex.: "perfis/abc.jpg"), ou null. */
+    public String urlDaChave(String chave) {
+        return chave == null || chave.isBlank() ? null : fotos.url(chave);
     }
 
     /**

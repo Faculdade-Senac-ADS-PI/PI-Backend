@@ -6,8 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 import br.com.chamaserv.TesteApi;
 import br.com.chamaserv.core.Fmt;
@@ -15,9 +13,6 @@ import br.com.chamaserv.usuarios.Usuario;
 
 /** Categoria e Servico no banco (porta de test_models.py do Django). */
 class ServicoModeloTest extends TesteApi {
-
-    @Autowired
-    JdbcTemplate jdbc;
 
     @Test
     void categoriaCriada() {
