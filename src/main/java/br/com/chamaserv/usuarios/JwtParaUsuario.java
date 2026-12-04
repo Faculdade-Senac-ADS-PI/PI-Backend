@@ -32,7 +32,7 @@ public class JwtParaUsuario implements Converter<Jwt, AbstractAuthenticationToke
         Usuario usuario = usuarios.findById(id)
                 .orElseThrow(() -> new CredenciaisException("Usuário não encontrado", "user_not_found"));
         if (!usuario.isAtivo()) {
-            throw new CredenciaisException("Usuário inativo", "user_inactive");
+            throw new CredenciaisException("Usuário está inativo", "user_inactive");
         }
         return new UsuarioAutenticado(usuario);
     }

@@ -1,9 +1,17 @@
 package br.com.chamaserv.usuarios;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
+
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -26,6 +34,9 @@ public class UsuarioService {
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Pattern USERNAME = Pattern.compile("^[\\w.@+-]+$");
     private static final long TAMANHO_MAXIMO_FOTO = 5L * 1024 * 1024;
+    private static final long MAXIMO_PIXELS = 40_000_000L;
+    static final String MENSAGEM_IMAGEM_INVALIDA =
+            "Faça upload de uma imagem válida. O arquivo enviado não é um arquivo de imagem ou está corrompido.";
 
     private final UsuarioRepository usuarios;
     private final PasswordEncoder encoder;
@@ -301,11 +312,45 @@ public class UsuarioService {
             v.erro("foto_perfil", "Não foi possível ler o arquivo enviado.");
             return null;
         }
-        if (extensaoDaImagem(bytes) == null) {
-            v.erro("foto_perfil", "Envie uma imagem válida. O arquivo enviado não é uma imagem ou está corrompido.");
+        String extensao = extensaoDaImagem(bytes);
+        if (extensao == null || !imagemAbre(bytes, extensao)) {
+            v.erro("foto_perfil", MENSAGEM_IMAGEM_INVALIDA);
             return null;
         }
         return bytes;
+    }
+
+    /**
+     * Confere que a imagem abre de verdade, como o Pillow faz no Django: JPEG, PNG e GIF são
+     * decodificados (com limite de pixels, contra imagens pequenas no arquivo mas gigantes na
+     * memória); do WebP só se confere o cabeçalho, porque o Java não decodifica esse formato.
+     */
+    static boolean imagemAbre(byte[] bytes, String extensao) {
+        if ("webp".equals(extensao)) {
+            long declarado = (bytes[4] & 0xFFL) | (bytes[5] & 0xFFL) << 8
+                    | (bytes[6] & 0xFFL) << 16 | (bytes[7] & 0xFFL) << 24;
+            return declarado >= 4 && declarado + 8 <= bytes.length;
+        }
+        try (ImageInputStream entrada = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
+            Iterator<ImageReader> leitores = ImageIO.getImageReaders(entrada);
+            if (!leitores.hasNext()) {
+                return false;
+            }
+            ImageReader leitor = leitores.next();
+            try {
+                leitor.setInput(entrada);
+                long pixels = (long) leitor.getWidth(0) * leitor.getHeight(0);
+                if (pixels <= 0 || pixels > MAXIMO_PIXELS) {
+                    return false;
+                }
+                leitor.read(0);
+                return true;
+            } finally {
+                leitor.dispose();
+            }
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     /** Reconhece JPEG, PNG, GIF e WebP pelos primeiros bytes (não confia no nome nem no tipo enviados). */

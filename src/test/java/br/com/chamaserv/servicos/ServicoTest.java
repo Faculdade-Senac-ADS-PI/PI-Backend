@@ -162,12 +162,12 @@ class ServicoTest extends TesteApi {
                 .andExpect(jsonPath("$.total_pages").value(3))
                 .andExpect(jsonPath("$.current_page").value(1))
                 .andExpect(jsonPath("$.previous").value(nullValue()))
-                .andExpect(jsonPath("$.next").value(endsWith("/api/v1/servicos/?page_size=2&page=2")))
+                .andExpect(jsonPath("$.next").value(endsWith("/api/v1/servicos/?page=2&page_size=2")))
                 .andExpect(jsonPath("$.results.length()").value(2));
         mvc.perform(get(URL + "?page_size=2&page=3"))
                 .andExpect(jsonPath("$.results.length()").value(1))
                 .andExpect(jsonPath("$.next").value(nullValue()))
-                .andExpect(jsonPath("$.previous").value(endsWith("/api/v1/servicos/?page_size=2&page=2")));
+                .andExpect(jsonPath("$.previous").value(endsWith("/api/v1/servicos/?page=2&page_size=2")));
         mvc.perform(get(URL + "?page_size=2&page=last"))
                 .andExpect(jsonPath("$.current_page").value(3));
         mvc.perform(get(URL + "?page=9"))
@@ -350,7 +350,7 @@ class ServicoTest extends TesteApi {
 
     @Test
     void categoriasSaoSomenteLeitura() throws Exception {
-        postJson("/api/v1/categorias/", mapa("nome", "Nova")).andExpect(status().isUnauthorized());
+        postJson("/api/v1/categorias/", mapa("nome", "Nova")).andExpect(status().isMethodNotAllowed());
         mvc.perform(post("/api/v1/categorias/").with(como(dono)).contentType("application/json").content("{}"))
                 .andExpect(status().isMethodNotAllowed());
     }

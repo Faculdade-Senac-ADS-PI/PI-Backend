@@ -82,12 +82,15 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/health/").permitAll()
                         .requestMatchers("/api/v1/auth/login/", "/api/v1/auth/register/",
                                 "/api/v1/auth/token/refresh/", "/api/v1/auth/token/verify/").permitAll()
+                        // Serviços: só a leitura é pública (criar, editar e apagar exigem login).
                         .requestMatchers(HttpMethod.GET,
-                                "/api/v1/servicos/", "/api/v1/servicos/{id}/",
+                                "/api/v1/servicos/", "/api/v1/servicos/{id}/", "/media/**").permitAll()
+                        // Categorias, profissionais e estatísticas são somente leitura: qualquer outro método
+                        // chega ao controller e recebe 405 (igual ao Django), em vez de pedir login.
+                        .requestMatchers(
                                 "/api/v1/categorias/", "/api/v1/categorias/{id}/",
                                 "/api/v1/profissionais/", "/api/v1/profissionais/{id}/",
-                                "/api/v1/estatisticas/",
-                                "/media/**").permitAll()
+                                "/api/v1/estatisticas/").permitAll()
                         .requestMatchers("/api/docs/**", "/api/redoc/**", "/api/schema/**",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated())

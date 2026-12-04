@@ -70,6 +70,12 @@
 			<artifactId>flyway-database-postgresql</artifactId>
 		</dependency>
 
+		<!-- Swagger UI e esquema OpenAPI (/api/docs/ e /api/schema/) -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>3.2.1</version>
+		</dependency>
 		<!-- Fotos de perfil no Supabase Storage (protocolo S3). Cliente HTTP leve, sem Apache/Netty. -->
 		<dependency>
 			<groupId>software.amazon.awssdk</groupId>

@@ -93,7 +93,10 @@ class AuthTest extends TesteApi {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detalhes.password[0]")
                         .value("Esta senha é muito curta. Ela precisa conter pelo menos 8 caracteres."))
-                .andExpect(jsonPath("$.detalhes.password[1]").value("Esta senha é inteiramente numérica."));
+                .andExpect(jsonPath("$.detalhes.password[1]").value("Esta senha é muito comum."))
+                .andExpect(jsonPath("$.detalhes.password[2]").value("Esta senha é inteiramente numérica."))
+                .andExpect(jsonPath("$.detalhes.password[3]")
+                        .value("Certifique-se de que este campo tenha mais de 8 caracteres."));
     }
 
     @Test
@@ -138,7 +141,8 @@ class AuthTest extends TesteApi {
 
         postJson(REFRESH, mapa("refresh", refresh))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.mensagem").value("Token está na blacklist"));
+                .andExpect(jsonPath("$.detalhes.detail").value("Token está na blacklist"))
+                .andExpect(jsonPath("$.detalhes.code").value("token_not_valid"));
         postJson(REFRESH, mapa("refresh", novoRefresh)).andExpect(status().isOk());
     }
 
@@ -149,7 +153,12 @@ class AuthTest extends TesteApi {
         String access = campo(login, "access");
         String refresh = campo(login, "refresh");
 
-        postJson(REFRESH, mapa("refresh", access)).andExpect(status().isUnauthorized());
+        postJson(REFRESH, mapa("refresh", access))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detalhes.detail").value("Token tem tipo errado"));
+        postJson(VERIFY, mapa("token", "lixo"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detalhes.detail").value("O token é inválido"));
         mvc.perform(get("/api/v1/auth/profile/").header("Authorization", "Bearer " + refresh))
                 .andExpect(status().isUnauthorized());
     }

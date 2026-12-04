@@ -1,6 +1,7 @@
 package br.com.chamaserv.servicos;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -10,6 +11,8 @@ public interface CategoriaRepository extends JpaRepository<Categoria, Long> {
     List<Categoria> findAllByOrderByNomeAsc();
 
     boolean existsBySlug(String slug);
+
+    Optional<Categoria> findBySlug(String slug);
 
     /** Cada linha: {categoria_id, total de serviços ativos}. */
     @Query(value = "select categoria_id, count(*) from servicos where ativo group by categoria_id",

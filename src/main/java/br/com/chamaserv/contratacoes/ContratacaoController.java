@@ -16,9 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.chamaserv.contratacoes.dto.ContratacaoResponse;
 import br.com.chamaserv.core.Pagina;
 import br.com.chamaserv.usuarios.Usuario;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 
 /** Pedidos de contratação. Todas as rotas exigem login. */
+@Tag(name = "contratacoes", description = "Pedidos de contratação e avaliações")
 @RestController
 @RequestMapping("/api/v1/contratacoes")
 public class ContratacaoController {

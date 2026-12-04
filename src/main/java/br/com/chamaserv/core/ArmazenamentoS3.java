@@ -15,7 +15,7 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 /**
  * Guarda as fotos num bucket S3 (em produção, o Supabase Storage pelo endpoint compatível com S3).
- * O disco do Render é apagado a cada deploy, então produção precisa disto.
+ * O disco do container é apagado a cada deploy, então produção precisa disto.
  */
 public class ArmazenamentoS3 implements ArmazenamentoFotos {
 

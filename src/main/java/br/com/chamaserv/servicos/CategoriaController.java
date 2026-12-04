@@ -8,8 +8,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.chamaserv.servicos.dto.CategoriaResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** Categorias de serviços: público e somente leitura. A lista vem sem paginação (um array simples). */
+@Tag(name = "categorias", description = "Categorias de serviços")
 @RestController
 @RequestMapping("/api/v1/categorias")
 public class CategoriaController {

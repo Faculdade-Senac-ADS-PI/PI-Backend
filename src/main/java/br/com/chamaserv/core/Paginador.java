@@ -1,5 +1,8 @@
 package br.com.chamaserv.core;
 
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Function;
 
 import org.springframework.data.domain.Page;
@@ -87,16 +90,20 @@ public final class Paginador {
         }
     }
 
-    /** Link absoluto para outra página, mantendo os demais parâmetros (a página 1 não leva ?page=). */
+    /**
+     * Link absoluto para outra página, mantendo os demais parâmetros (a página 1 não leva ?page=).
+     * Os parâmetros saem em ordem alfabética, como no DRF (page antes de page_size).
+     */
     private static String link(HttpServletRequest requisicao, int pagina) {
-        String consulta = requisicao.getQueryString();
-        String url = requisicao.getRequestURL() + (consulta == null ? "" : "?" + consulta);
-        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(url);
+        Map<String, List<String>> parametros = new TreeMap<>();
+        requisicao.getParameterMap().forEach((nome, valores) -> parametros.put(nome, List.of(valores)));
         if (pagina == 1) {
-            builder.replaceQueryParam("page");
+            parametros.remove("page");
         } else {
-            builder.replaceQueryParam("page", String.valueOf(pagina));
+            parametros.put("page", List.of(String.valueOf(pagina)));
         }
-        return builder.build().toUriString();
+        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(requisicao.getRequestURL().toString());
+        parametros.forEach((nome, valores) -> valores.forEach(valor -> builder.queryParam(nome, valor)));
+        return builder.build().encode().toUriString();
     }
 }

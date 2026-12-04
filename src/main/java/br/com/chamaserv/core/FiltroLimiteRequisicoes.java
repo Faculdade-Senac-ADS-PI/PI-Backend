@@ -51,7 +51,7 @@ public class FiltroLimiteRequisicoes extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String caminho = request.getRequestURI();
-        // O health check do Render não conta (e a pré-verificação do CORS também não).
+        // O health check da hospedagem não conta (e a pré-verificação do CORS também não).
         return !caminho.startsWith("/api/v1/")
                 || caminho.equals("/api/v1/health/")
                 || "OPTIONS".equals(request.getMethod());

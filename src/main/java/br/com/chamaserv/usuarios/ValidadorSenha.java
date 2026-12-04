@@ -16,7 +16,11 @@ public final class ValidadorSenha {
     public static final int TAMANHO_MINIMO = 8;
 
     // Lista enxuta das senhas mais usadas (o Django traz 20 mil).
-    private static final Set<String> COMUNS = Set.of(
+    private static final Set<String> COMUNS = Set.copyOf(List.of(
+            // as mais curtas (também barradas pelo tamanho mínimo, mas o Django avisa as duas coisas)
+            "12345", "123456", "1234567", "111111", "000000", "654321", "123123", "121212", "112233",
+            "666666", "696969", "qwerty", "abc123", "monkey", "dragon", "master", "hello", "login",
+            "welcome", "admin", "letmein", "freedom", "shadow", "sunshine", "princess", "football",
             "password", "password1", "password12", "password123", "passw0rd", "p@ssw0rd", "p@ssword",
             "12345678", "123456789", "1234567890", "11111111", "00000000", "87654321", "12341234",
             "123123123", "1q2w3e4r", "1q2w3e4r5t", "qwertyui", "qwerty123", "qwertyuiop", "asdfghjk",
@@ -31,7 +35,7 @@ public final class ValidadorSenha {
             "palmeiras", "saopaulo1", "gremio123", "cruzeiro1", "vasco1898", "fluminense", "botafogo",
             "santos123", "amorzinho", "meuamor1", "teamo123", "te@mo123", "deus1234", "jesus123",
             "familia1", "gatinho1", "cachorro", "chocolate", "felicidade", "123mudar", "teste123",
-            "teste1234", "testando1", "usuario1", "usuario123", "chamaserv", "chamaserv1", "chamaserv123");
+            "teste1234", "testando1", "usuario1", "usuario123", "chamaserv", "chamaserv1", "chamaserv123"));
 
     private ValidadorSenha() {
     }

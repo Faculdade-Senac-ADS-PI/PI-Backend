@@ -1,4 +1,4 @@
-# Produção (Render + Supabase). O DataSource é montado em DataSourceProducao a partir de DATABASE_URL.
+# Produção (Railway). O DataSource é montado em DataSourceProducao a partir de DATABASE_URL.
 chamaserv:
   # Sem valor padrão de propósito: em produção a aplicação não sobe sem SECRET_KEY.
   secret-key: ${SECRET_KEY}

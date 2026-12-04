@@ -21,19 +21,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-java@v4
         with:
-          python-version: "3.14"
-          cache: pip
+          distribution: temurin
+          java-version: "25"
+          cache: maven
 
-      - name: Instalar dependências
-        run: pip install -r requirements.txt
-
-      - name: Verificar configuração do Django
-        run: python manage.py check
-
-      - name: Verificar migrações pendentes
-        run: python manage.py makemigrations --check --dry-run
-
-      - name: Rodar testes
-        run: python manage.py test apps -v 2
+      # Compila e roda todos os testes. Os testes sobem um Postgres de verdade em Docker
+      # (Testcontainers), que já vem disponível no runner do GitHub.
+      - name: Compilar e testar
+        run: ./mvnw -B verify

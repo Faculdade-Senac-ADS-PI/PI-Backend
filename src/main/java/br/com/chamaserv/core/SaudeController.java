@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Verificação de saúde usada pelo Render para saber se o servidor subiu.
+ * Verificação de saúde usada pela hospedagem (Railway) para saber se o servidor subiu.
  * Não consulta o banco, para responder rápido e não gastar conexões.
  */
 @RestController

@@ -52,6 +52,17 @@ public class ErroApi extends RuntimeException {
         return new ErroApi(404, null, null);
     }
 
+    /**
+     * Token inválido ao renovar ou verificar: 401 com {"detail": "...", "code": "token_not_valid"} em
+     * "detalhes", como o simplejwt. O frontend só olha o status 401, mas o formato fica igual ao do Django.
+     */
+    public static ErroApi tokenInvalido(String detalhe) {
+        Map<String, Object> detalhes = new java.util.LinkedHashMap<>();
+        detalhes.put("detail", detalhe);
+        detalhes.put("code", "token_not_valid");
+        return new ErroApi(401, "Erro de validacao", detalhes);
+    }
+
     public static ErroApi paginaInvalida() {
         return new ErroApi(404, "Página inválida.", null);
     }

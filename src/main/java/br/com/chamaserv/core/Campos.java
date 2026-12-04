@@ -24,7 +24,7 @@ public final class Campos {
     }
 
     public static String minimoCaracteres(int min) {
-        return "Certifique-se de que este campo tenha no mínimo " + min + " caracteres.";
+        return "Certifique-se de que este campo tenha mais de " + min + " caracteres.";
     }
 
     /** Texto com espaços das pontas removidos (o DRF faz isso em todo CharField). */
@@ -106,7 +106,7 @@ public final class Campos {
                 // cai na mensagem abaixo
             }
         }
-        v.erro(campo, "Formato inválido para data. Use um dos formatos a seguir: YYYY-MM-DD.");
+        v.erro(campo, "Formato de data inválido. Use um dos formatos a seguir: YYYY-MM-DD.");
         return null;
     }
 
@@ -118,7 +118,7 @@ public final class Campos {
         }
         String valor = bruto.toString();
         if (!opcoes.contains(valor)) {
-            v.erro(campo, "\"" + valor + "\" não é um escolha válido.");
+            v.erro(campo, "\"" + valor + "\" não é uma escolha válida.");
             return null;
         }
         return valor;

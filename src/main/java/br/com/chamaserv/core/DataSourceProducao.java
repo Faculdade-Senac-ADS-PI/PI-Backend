@@ -19,7 +19,7 @@ import com.zaxxer.hikari.HikariDataSource;
  *
  * Detalhes importantes do pooler de transações do Supabase (porta 6543):
  *  - prepareThreshold=0: ele não aceita prepared statements persistentes;
- *  - sslmode=require: a conexão é sempre criptografada;
+ *  - sslmode=require: a conexão é criptografada (só mude com DB_SSLMODE=disable para testar localmente);
  *  - pool pequeno: o plano gratuito tem poucas conexões.
  */
 @Configuration
@@ -27,7 +27,8 @@ import com.zaxxer.hikari.HikariDataSource;
 class DataSourceProducao {
 
     @Bean
-    DataSource dataSource(@Value("${DATABASE_URL}") String databaseUrl) {
+    DataSource dataSource(@Value("${DATABASE_URL}") String databaseUrl,
+            @Value("${DB_SSLMODE:require}") String sslmode) {
         URI uri = URI.create(databaseUrl.trim());
         if (uri.getHost() == null || uri.getUserInfo() == null) {
             throw new IllegalStateException(
@@ -41,7 +42,7 @@ class DataSourceProducao {
 
         HikariConfig config = new HikariConfig();
         config.setJdbcUrl("jdbc:postgresql://" + uri.getHost() + ":" + porta + "/" + banco
-                + "?sslmode=require&prepareThreshold=0");
+                + "?sslmode=" + sslmode + "&prepareThreshold=0");
         config.setUsername(credenciais[0]);
         config.setPassword(credenciais.length > 1 ? credenciais[1] : "");
         config.setMaximumPoolSize(5);

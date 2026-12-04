@@ -20,12 +20,14 @@ import br.com.chamaserv.core.Pagina;
 import br.com.chamaserv.servicos.dto.ServicoDetalheResponse;
 import br.com.chamaserv.servicos.dto.ServicoListResponse;
 import br.com.chamaserv.usuarios.Usuario;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * Serviços publicados. Leitura é pública; criar exige login; editar e remover, só o dono.
  * Em rotas públicas o usuário logado (se houver) chega em "atual"; visitante chega como null.
  */
+@Tag(name = "servicos", description = "Serviços publicados")
 @RestController
 @RequestMapping("/api/v1/servicos")
 public class ServicoController {

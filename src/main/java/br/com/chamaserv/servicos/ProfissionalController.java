@@ -11,9 +11,11 @@ import br.com.chamaserv.core.Pagina;
 import br.com.chamaserv.servicos.dto.EstatisticasResponse;
 import br.com.chamaserv.servicos.dto.ProfissionalDetalheResponse;
 import br.com.chamaserv.servicos.dto.ProfissionalResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 
 /** Catálogo público de profissionais e estatísticas da plataforma (somente leitura). */
+@Tag(name = "profissionais", description = "Catálogo público e estatísticas")
 @RestController
 @RequestMapping("/api/v1")
 public class ProfissionalController {

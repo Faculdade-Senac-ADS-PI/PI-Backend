@@ -7,9 +7,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+
+import javax.imageio.ImageIO;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.ResultActions;
 
 import br.com.chamaserv.TesteApi;
 
@@ -69,7 +75,7 @@ class PerfilTest extends TesteApi {
         Usuario joao = criarUsuario("joao", "joao@email.com");
         patchJson(PERFIL, mapa("anos_experiencia", -1, "tipo_usuario", "chefe", "data_nascimento", "ontem"), joao)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detalhes.tipo_usuario[0]").value("\"chefe\" não é um escolha válido."))
+                .andExpect(jsonPath("$.detalhes.tipo_usuario[0]").value("\"chefe\" não é uma escolha válida."))
                 .andExpect(jsonPath("$.detalhes.anos_experiencia[0]")
                         .value("Certifique-se de que este valor seja maior ou igual a 0."))
                 .andExpect(jsonPath("$.detalhes.data_nascimento[0]").exists());
@@ -147,15 +153,25 @@ class PerfilTest extends TesteApi {
                 .andExpect(status().isUnauthorized());
     }
 
-    // Um PNG mínimo: o servidor reconhece a imagem pelos primeiros bytes.
-    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+    /** Gera uma imagem de verdade (o servidor decodifica a foto, como o Pillow faz no Django). */
+    private static byte[] imagem(String formato) throws Exception {
+        BufferedImage img = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream saida = new ByteArrayOutputStream();
+        ImageIO.write(img, formato, saida);
+        return saida.toByteArray();
+    }
+
+    private ResultActions enviarFoto(Usuario usuario, String nome, String tipo, byte[] conteudo) throws Exception {
+        MockMultipartFile foto = new MockMultipartFile("foto_perfil", nome, tipo, conteudo);
+        return mvc.perform(multipart(HttpMethod.PATCH, PERFIL).file(foto).with(como(usuario)));
+    }
 
     @Test
     void enviarFotoDePerfil() throws Exception {
         Usuario joao = criarUsuario("joao", "joao@email.com");
-        MockMultipartFile foto = new MockMultipartFile("foto_perfil", "minha.png", "image/png", PNG);
+        byte[] png = imagem("png");
 
-        String resposta = mvc.perform(multipart(HttpMethod.PATCH, PERFIL).file(foto).with(como(joao)))
+        String resposta = enviarFoto(joao, "minha.png", "image/png", png)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.foto_perfil").value(org.hamcrest.Matchers.matchesRegex(
                         "http://localhost/media/perfis/[0-9a-f]{32}\\.png")))
@@ -164,18 +180,55 @@ class PerfilTest extends TesteApi {
         // A foto fica disponível publicamente em /media/.
         String url = json.readTree(resposta).get("foto_perfil").asString();
         mvc.perform(get(url.replace("http://localhost", ""))).andExpect(status().isOk())
-                .andExpect(content().bytes(PNG));
+                .andExpect(content().bytes(png));
+    }
+
+    @Test
+    void aceitaJpegGifEWebp() throws Exception {
+        Usuario joao = criarUsuario("joao", "joao@email.com");
+        enviarFoto(joao, "a.jpg", "image/jpeg", imagem("jpg")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.foto_perfil").value(org.hamcrest.Matchers.endsWith(".jpg")));
+        enviarFoto(joao, "a.gif", "image/gif", imagem("gif")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.foto_perfil").value(org.hamcrest.Matchers.endsWith(".gif")));
+
+        // WebP: o Java não decodifica, então só o cabeçalho RIFF/WEBP é conferido.
+        byte[] webp = {'R', 'I', 'F', 'F', 12, 0, 0, 0, 'W', 'E', 'B', 'P', 'V', 'P', '8', ' ', 0, 0, 0, 0};
+        enviarFoto(joao, "a.webp", "image/webp", webp).andExpect(status().isOk())
+                .andExpect(jsonPath("$.foto_perfil").value(org.hamcrest.Matchers.endsWith(".webp")));
+    }
+
+    @Test
+    void trocarAFotoApagaAAntiga() throws Exception {
+        Usuario joao = criarUsuario("joao", "joao@email.com");
+        String primeira = campo(enviarFoto(joao, "a.png", "image/png", imagem("png")), "foto_perfil");
+        enviarFoto(joao, "b.png", "image/png", imagem("png")).andExpect(status().isOk());
+        mvc.perform(get(primeira.replace("http://localhost", ""))).andExpect(status().isNotFound());
     }
 
     @Test
     void arquivoQueNaoEImagemEhRejeitado() throws Exception {
         Usuario joao = criarUsuario("joao", "joao@email.com");
-        MockMultipartFile falso = new MockMultipartFile("foto_perfil", "virus.png", "image/png",
-                "isto nao e uma imagem".getBytes());
-
-        mvc.perform(multipart(HttpMethod.PATCH, PERFIL).file(falso).with(como(joao)))
+        enviarFoto(joao, "virus.png", "image/png", "isto nao e uma imagem".getBytes())
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detalhes.foto_perfil[0]").value(
-                        "Envie uma imagem válida. O arquivo enviado não é uma imagem ou está corrompido."));
+                .andExpect(jsonPath("$.detalhes.foto_perfil[0]").value(UsuarioService.MENSAGEM_IMAGEM_INVALIDA));
+    }
+
+    @Test
+    void imagemCorrompidaOuTruncadaEhRejeitada() throws Exception {
+        Usuario joao = criarUsuario("joao", "joao@email.com");
+        // Começa como PNG mas não é uma imagem inteira: o Django (Pillow) também recusa.
+        byte[] truncada = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+        enviarFoto(joao, "a.png", "image/png", truncada)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detalhes.foto_perfil[0]").value(UsuarioService.MENSAGEM_IMAGEM_INVALIDA));
+    }
+
+    @Test
+    void fotoMuitoGrandeEhRejeitada() throws Exception {
+        Usuario joao = criarUsuario("joao", "joao@email.com");
+        byte[] grande = new byte[5 * 1024 * 1024 + 1];
+        enviarFoto(joao, "enorme.png", "image/png", grande)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detalhes.foto_perfil[0]").value("A imagem é muito grande. O tamanho máximo é 5 MB."));
     }
 }

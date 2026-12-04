@@ -1,5 +1,5 @@
 # Configuração comum a todos os ambientes.
-# Perfis: dev (padrão, Postgres do docker compose), prod (Render + Supabase), test (Testcontainers).
+# Perfis: dev (padrão, Postgres do docker compose), prod (Railway), test (Testcontainers).
 spring:
   application:
     name: chamaserv-api
@@ -26,7 +26,7 @@ spring:
 
 server:
   port: ${PORT:8000}
-  # Atrás do proxy do Render, usa X-Forwarded-* para montar as URLs absolutas.
+  # Atrás do proxy da hospedagem, usa X-Forwarded-* para montar as URLs absolutas.
   forward-headers-strategy: framework
 
 chamaserv:
@@ -44,7 +44,7 @@ chamaserv:
     registro: ${THROTTLE_REGISTRO:10/hour}
     token: ${THROTTLE_TOKEN:30/min}
     contratacao: ${THROTTLE_CONTRATACAO:30/hour}
-    # Quantos proxies existem na frente da API (Render = 1). Define qual IP do X-Forwarded-For vale.
+    # Quantos proxies existem na frente da API (Railway = 1). Define qual IP do X-Forwarded-For vale.
     num-proxies: ${NUM_PROXIES:0}
   fotos:
     # Em desenvolvimento as fotos ficam em disco; em produção, no bucket S3 (Supabase Storage).
@@ -55,6 +55,17 @@ chamaserv:
     access-key: ${STORAGE_ACCESS_KEY:}
     secret-key: ${STORAGE_SECRET_KEY:}
     dominio-publico: ${STORAGE_PUBLIC_DOMAIN:}
+
+springdoc:
+  api-docs:
+    path: /api/schema/
+    enabled: ${chamaserv.api-docs-publicas}
+  swagger-ui:
+    path: /api/docs/
+    enabled: ${chamaserv.api-docs-publicas}
+    persist-authorization: true
+    deep-linking: true
+    tags-sorter: alpha
 
 logging:
   pattern:

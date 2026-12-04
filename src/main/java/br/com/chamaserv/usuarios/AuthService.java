@@ -21,8 +21,6 @@ import br.com.chamaserv.usuarios.dto.TokensResponse;
 public class AuthService {
 
     static final String CREDENCIAIS_INVALIDAS = "E-mail ou senha incorretos.";
-    static final String TOKEN_INVALIDO = "Token inválido ou expirado";
-
     private final UsuarioRepository usuarios;
     private final TokenRevogadoRepository revogados;
     private final PasswordEncoder encoder;
@@ -81,11 +79,11 @@ public class AuthService {
         String token = exigirToken("refresh", refresh);
         Jwt lido = lerToken(token);
         if (!JwtService.TIPO_RENOVACAO.equals(lido.getClaimAsString("token_type"))) {
-            throw ErroApi.naoAutenticado(TOKEN_INVALIDO);
+            throw ErroApi.tokenInvalido("Token tem tipo errado");
         }
         String jti = lido.getId();
         if (revogados.existsById(jti)) {
-            throw ErroApi.naoAutenticado("Token está na blacklist");
+            throw ErroApi.tokenInvalido("Token está na blacklist");
         }
         UUID id = idDoToken(lido);
         Usuario usuario = id == null ? null : usuarios.findById(id).orElse(null);
@@ -103,7 +101,7 @@ public class AuthService {
     public void verificar(String token) {
         Jwt lido = lerToken(exigirToken("token", token));
         if (lido.getId() != null && revogados.existsById(lido.getId())) {
-            throw ErroApi.naoAutenticado("Token está na blacklist");
+            throw ErroApi.tokenInvalido("Token está na blacklist");
         }
     }
 
@@ -111,7 +109,8 @@ public class AuthService {
         try {
             return jwt.decodificar(token);
         } catch (JwtException e) {
-            throw ErroApi.naoAutenticado(TOKEN_INVALIDO);
+            boolean expirado = e.getMessage() != null && e.getMessage().toLowerCase().contains("expired");
+            throw ErroApi.tokenInvalido(expirado ? "Token está expirado" : "O token é inválido");
         }
     }
 

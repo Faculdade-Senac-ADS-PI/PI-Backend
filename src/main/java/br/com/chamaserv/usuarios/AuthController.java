@@ -17,8 +17,10 @@ import br.com.chamaserv.usuarios.dto.RegistroResponse;
 import br.com.chamaserv.usuarios.dto.RenovarRequest;
 import br.com.chamaserv.usuarios.dto.TokensResponse;
 import br.com.chamaserv.usuarios.dto.VerificarRequest;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** Cadastro, login, tokens e troca de senha (rotas /api/v1/auth/...). */
+@Tag(name = "auth", description = "Cadastro, login e tokens")
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {

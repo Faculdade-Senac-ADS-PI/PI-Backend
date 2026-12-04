@@ -16,8 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import br.com.chamaserv.usuarios.dto.UsuarioResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** Perfil do usuário logado: ver, editar (inclusive a foto) e excluir a conta. */
+@Tag(name = "usuarios", description = "Perfil do usuário logado")
 @RestController
 @RequestMapping("/api/v1/auth/profile/")
 public class PerfilController {

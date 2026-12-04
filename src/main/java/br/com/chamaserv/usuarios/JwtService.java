@@ -50,7 +50,8 @@ public class JwtService {
         byte[] bytes = props.secretKey().getBytes(StandardCharsets.UTF_8);
         if (bytes.length < 32) {
             throw new IllegalStateException(
-                    "SECRET_KEY precisa ter pelo menos 32 caracteres para assinar os tokens (HS256).");
+                    "SECRET_KEY ausente ou curta demais: ela assina os tokens de login (HS256) e precisa "
+                            + "ter pelo menos 32 caracteres. Defina a variável de ambiente SECRET_KEY.");
         }
         SecretKey chave = new SecretKeySpec(bytes, "HmacSHA256");
         this.codificador = new NimbusJwtEncoder(new ImmutableSecret<>(chave));
