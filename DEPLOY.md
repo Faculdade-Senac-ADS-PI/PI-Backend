@@ -60,6 +60,25 @@ Sem essas variáveis a API ainda funciona, mas as fotos enviadas somem a cada no
 Não há mais painel de administração (o `/admin` era do Django). Para ver ou ajustar dados use a aba **Data**
 do Postgres no Railway (ou o editor de tabelas do Supabase).
 
+## CI/CD
+
+**CI** (`.github/workflows/ci.yml`): roda em todo PR para a `main` e em todo push na `main`.
+
+| Job | O que valida |
+|---|---|
+| Testes e arquitetura | `./mvnw verify`: testes de API, de domínio e de arquitetura (ArchUnit) |
+| Imagem Docker sobe | constrói o `Dockerfile`, sobe a API em modo produção com um Postgres, espera o health check, confere as 8 categorias, o Swagger fechado e o 401 em rota protegida |
+| CI OK | resume os dois acima: é o único check a exigir |
+
+**CD**: o deploy é feito pelo próprio Railway a cada push na `main`. Para ele só publicar código que passou no CI:
+
+1. **GitHub → Settings → Branches → Add rule** para `main`: marque *Require a pull request before merging* e *Require status checks to pass*, e escolha o check **CI OK**.
+2. **Railway → serviço da API → Settings → Deploy**: ative **Wait for CI**.
+
+Assim o fluxo fica: PR → CI verde → merge na `main` → deploy automático.
+
+O **Dependabot** (`.github/dependabot.yml`) abre PRs semanais de atualização (Maven, GitHub Actions e imagem Docker), que passam pelo mesmo CI.
+
 ## Dicas
 
 - **Primeira resposta lenta**: a JVM leva alguns segundos para iniciar (~15 s). O health check espera até 120 s.
