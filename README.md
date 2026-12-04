@@ -1,267 +1,118 @@
-# Plataforma de Servicos - API REST
+# ChamaServ — API REST
 
-Backend API para plataforma de divulgacao e venda de servicos, inspirada no GetNinjas e LinkedIn.
+![versão](https://img.shields.io/badge/vers%C3%A3o-2.0.0-blue) ![versionamento](https://img.shields.io/badge/SemVer-2.0.0-informational) ![commits](https://img.shields.io/badge/commits-Conventional%20Commits-brightgreen)
 
-## Visao Geral
+Backend da plataforma de divulgação e contratação de serviços autônomos (no estilo GetNinjas e LinkedIn).
+Profissionais e empresas publicam serviços; clientes buscam, pedem e avaliam.
 
-Esta API permite que **profissionais** e **empresas** publiquem seus servicos, enquanto **clientes** podem buscar, filtrar e encontram profissionais por area de atuacao.
+> **Migrado de Django para Java.** A API é a mesma: rotas, campos do JSON e códigos de status não mudaram,
+> então o frontend continua funcionando sem alteração. A versão em Django está no histórico do git
+> (últimos commits antes da branch `migracao-java`).
 
----
+## Funcionalidades
 
-## Funcionalidades do MVP
+| Funcionalidade | Descrição |
+|---|---|
+| Cadastro e login | Cliente, profissional ou empresa; login por e-mail; tokens JWT (access 60 min, refresh 7 dias com rotação) |
+| Perfil | Ver e editar dados, foto de perfil, trocar senha, excluir a conta (anonimização, LGPD) |
+| Serviços | Publicar, editar, remover (desativa se já foi contratado), filtros, busca, ordenação |
+| Catálogo | Profissionais com nota média, preço mínimo, avaliações e filtros; estatísticas da plataforma |
+| Contratações | Pedido → aceitar/recusar → concluir (ou cancelar) → avaliação do cliente (1 a 5) |
+| Segurança | Limite de requisições, CORS restrito, contato só liberado após o aceite |
+| Documentação | Swagger em `/api/docs/` (fechado em produção) |
 
-| Funcionalidade | Status | Descricao |
-|---|---|---|
-| Cadastro de usuarios | ✅ | Registro com email, tipos: profissional/empresa |
-| Login JWT | ✅ | Autenticacao via tokens (access + refresh) |
-| Perfil de usuario | ✅ | Visualizar e editar dados do perfil |
-| Alteracao de senha | ✅ | Com verificacao da senha atual |
-| CRUD de servicos | ✅ | Criar, listar, editar e remover servicos |
-| Busca de servicos | ✅ | Por titulo, descricao, categoria e localizacao |
-| Filtros avancados | ✅ | Por categoria, preco, tipo e autor |
-| Categorias | ✅ | 8 categorias pre-cadastradas |
-| Documentacao API | ✅ | Swagger UI e ReDoc interativos |
-| Admin Django | ✅ | Painel para gerenciar dados |
-| Testes | ✅ | 14 testes automatizados |
-
----
-
-## Stack Tecnologica
+## Stack
 
 | Componente | Tecnologia |
 |---|---|
-| Framework | Django 6.1 + Django REST Framework 3.18 |
-| Banco de dados | PostgreSQL 16+ (desenvolvimento: SQLite) |
-| Autenticacao | JWT via djangorestframework-simplejwt |
-| Documentacao OpenAPI 3.x | drf-spectacular (Swagger + ReDoc) |
-| Filtros | django-filter |
-| CORS | django-cors-headers |
-| Gerenciador de pacotes | UV (alternativa moderna ao pip) |
-| Variaveis de ambiente | python-decouple |
+| Linguagem | Java 25 |
+| Framework | Spring Boot 4.2 (Web MVC, Data JPA, Security, Validation) |
+| Banco | PostgreSQL 16 + Flyway (migrações em `src/main/resources/db/migration`) |
+| Autenticação | JWT (HS256) com Spring Security OAuth2 Resource Server |
+| Documentação | springdoc-openapi (Swagger UI) |
+| Fotos | Disco local (desenvolvimento) ou Supabase Storage via S3 (produção) |
+| Testes | JUnit 5, MockMvc e Testcontainers (Postgres real em Docker) |
+| Build | Maven (wrapper `mvnw`) e Docker |
 
----
-
-## Estrutura do Projeto
+## Estrutura
 
 ```
-projetointegrador2/
-├── config/                        # Configuracoes do projeto
-│   ├── settings/
-│   │   ├── base.py               # Configs compartilhadas
-│   │   ├── development.py        # Desenvolvimento (DEBUG=True)
-│   │   └── production.py         # Producao (DEBUG=False, seguranca)
-│   ├── urls.py                   # URLs raiz (admin, API, docs)
-│   ├── wsgi.py                   # WSGI (Gunicorn)
-│   └── asgi.py                   # ASGI (Daphne, WebSockets)
-│
-├── apps/                          # Aplicacoes do projeto
-│   ├── usuarios/                  # Autenticacao e perfis
-│   │   ├── models.py             # Modelo Custom User (email-based)
-│   │   ├── serializers.py        # Registro, perfil, alterar senha
-│   │   ├── views.py              # Registro, perfil, alterar senha
-│   │   ├── urls.py               # Rotas de autenticacao JWT
-│   │   ├── permissions.py        # (usado via core)
-│   │   └── admin.py              # Painel admin de usuarios
-│   │
-│   ├── servicos/                  # Servicos e categorias
-│   │   ├── models.py             # Modelo Servico e Categoria
-│   │   ├── serializers.py        # Leitura, escrita, detalhes
-│   │   ├── views.py              # ViewSet CRUD + busca
-│   │   ├── filters.py            # Filtros django-filter
-│   │   ├── urls.py               # Router (CRUD automatico)
-│   │   └── admin.py              # Painel admin de servicos
-│   │
-│   └── core/                      # Utilidades compartilhadas
-│       ├── pagination.py          # Paginacao padrao (20 itens)
-│       ├── exceptions.py          # Handler de erros padronizado
-│       └── permissions.py         # Permissoes reutilizaveis
-│
-├── fixtures/
-│   └── categorias.json            # 8 categorias iniciais
-│
-├── docs/
-│   ├── guia_setup.md              # Passo a passo de instalacao
-│   ├── arquitetura.md             # Diagramas e estrutura
-│   └── exemplos_uso.md            # Exemplos com curl/httpie
-│
-├── FUTURAS_INCREMENTACOES.md      # Roadmap de funcionalidades
-├── README.md                      # Este arquivo
-├── requirements.txt               # Dependencias com versoes
-├── .env.example                   # Template de variaveis
-├── .gitignore                     # Arquivos ignorados pelo git
-└── manage.py                      # Comandos Django
+src/main/java/br/com/chamaserv/
+├── core/          # erro padrão, paginação, segurança, rate limit, fotos, Swagger
+├── usuarios/      # cadastro, login, tokens, perfil
+├── servicos/      # serviços, categorias, catálogo de profissionais, estatísticas
+├── contratacoes/  # pedidos e avaliações, em Clean Architecture (dominio, aplicacao, infraestrutura, web)
+└── demo/          # perfis fictícios para demonstração
+src/main/resources/
+├── application.yml (+ -dev, -prod, -test)
+└── db/migration/  # V1 esquema, V2 categorias padrão
+src/test/java/     # testes de API (um Postgres de verdade sobe automaticamente)
 ```
 
----
+## Rodar localmente
 
-## Endpoints da API
-
-### Autenticacao
-
-| Metodo | Endpoint | Descricao | Auth |
-|--------|----------|-----------|------|
-| `POST` | `/api/v1/auth/register/` | Registrar novo usuario | ❌ |
-| `POST` | `/api/v1/auth/login/` | Login (retorna JWT) | ❌ |
-| `POST` | `/api/v1/auth/token/refresh/` | Renovar access token | ❌ |
-| `POST` | `/api/v1/auth/token/verify/` | Verificar se token e valido | ❌ |
-
-### Perfil do Usuario
-
-| Metodo | Endpoint | Descricao | Auth |
-|--------|----------|-----------|------|
-| `GET` | `/api/v1/auth/profile/` | Ver perfil do usuario logado | ✅ |
-| `PATCH` | `/api/v1/auth/profile/` | Atualizar perfil do usuario | ✅ |
-| `DELETE` | `/api/v1/auth/profile/` | Excluir a conta (LGPD, anonimiza os dados) | ✅ |
-| `POST` | `/api/v1/auth/change-password/` | Alterar senha | ✅ |
-
-### Servicos
-
-| Metodo | Endpoint | Descricao | Auth |
-|--------|----------|-----------|------|
-| `GET` | `/api/v1/servicos/` | Listar servicos (com filtros) | ❌ |
-| `POST` | `/api/v1/servicos/` | Criar novo servico | ✅ |
-| `GET` | `/api/v1/servicos/{id}/` | Detalhar um servico | ❌ |
-| `PUT/PATCH` | `/api/v1/servicos/{id}/` | Editar servico (dono) | ✅ |
-| `DELETE` | `/api/v1/servicos/{id}/` | Remover servico (dono) | ✅ |
-
-### Categorias
-
-| Metodo | Endpoint | Descricao | Auth |
-|--------|----------|-----------|------|
-| `GET` | `/api/v1/categorias/` | Listar categorias | ❌ |
-| `GET` | `/api/v1/categorias/{id}/` | Detalhar categoria | ❌ |
-
-### Profissionais e estatisticas (publicos)
-
-| Metodo | Endpoint | Descricao | Auth |
-|--------|----------|-----------|------|
-| `GET` | `/api/v1/profissionais/` | Catalogo com filtros `categoria`, `cidade`, `search`, `nota_min`, `ordering` | ❌ |
-| `GET` | `/api/v1/profissionais/{id}/` | Perfil publico com servicos e avaliacoes | ❌ |
-| `GET` | `/api/v1/estatisticas/` | Numeros reais da plataforma | ❌ |
-
-### Contratacoes e avaliacoes
-
-| Metodo | Endpoint | Descricao | Auth |
-|--------|----------|-----------|------|
-| `GET` | `/api/v1/contratacoes/` | Meus pedidos (`?papel=cliente\|profissional`, `?status=`) | ✅ |
-| `POST` | `/api/v1/contratacoes/` | Pedir um servico | ✅ |
-| `POST` | `/api/v1/contratacoes/{id}/aceitar/` | Profissional aceita | ✅ |
-| `POST` | `/api/v1/contratacoes/{id}/recusar/` | Profissional recusa | ✅ |
-| `POST` | `/api/v1/contratacoes/{id}/concluir/` | Profissional conclui | ✅ |
-| `POST` | `/api/v1/contratacoes/{id}/cancelar/` | Cliente cancela | ✅ |
-| `POST` | `/api/v1/contratacoes/{id}/avaliar/` | Cliente avalia (nota 1 a 5, so apos concluir) | ✅ |
-
-### Documentacao
-
-Em producao o Swagger fica fechado (libere com `API_DOCS_PUBLICAS=True`).
-
-| Endpoint | Descricao |
-|----------|-----------|
-| `/api/docs/` | Swagger UI (interativo) |
-| `/api/redoc/` | ReDoc (leitura) |
-| `/api/schema/` | Schema OpenAPI (YAML/JSON) |
-
----
-
-## Quick Start (Resumo)
+Precisa de **Java 25** e **Docker** (veja [docs/guia_setup.md](docs/guia_setup.md)).
 
 ```bash
-# 1. Clonar o repositorio
-git clone <url-do-repositorio>
-cd projetointegrador2
-
-# 2. Criar ambiente virtual
-uv venv
-.venv\Scripts\activate  # Windows
-# source .venv/bin/activate  # Linux/Mac
-
-# 3. Instalar dependencias
-uv pip install -r requirements.txt
-
-# 4. Configurar variaveis de ambiente
-copy .env.example .env  # Windows
-# cp .env.example .env  # Linux/Mac
-
-# 5. Aplicar migracoes (ja cria as 8 categorias do site)
-python manage.py migrate
-
-# 6. (Opcional) Perfis ficticios para testar a busca
-python manage.py popular_demo
-
-# 7. Criar usuario administrador
-python manage.py createsuperuser
-
-# 8. Iniciar servidor
-python manage.py runserver
+docker compose up -d        # Postgres local
+./mvnw spring-boot:run      # API em http://localhost:8000
 ```
 
-Para publicar (Supabase + Render + Vercel), veja [DEPLOY.md](DEPLOY.md).
+Perfis fictícios para a busca não ficar vazia: `./mvnw spring-boot:run -Dspring-boot.run.arguments=--popular-demo`
+(e `--remover-demo` para apagá-los).
 
-Para instrucoes detalhadas, veja [docs/guia_setup.md](docs/guia_setup.md).
+- API: <http://localhost:8000/api/v1/>
+- Swagger: <http://localhost:8000/api/docs/>
+- Health check: <http://localhost:8000/api/v1/health/>
 
----
-
-## Documentacao da API
-
-Apos iniciar o servidor, acesse:
-
-- **Swagger UI** (recomendado): http://127.0.0.1:8000/api/docs/
-  - Interativo - voce pode testar os endpoints direto no navegador
-  - Botao "Authorize" para autenticar com JWT
-
-- **ReDoc**: http://127.0.0.1:8000/api/redoc/
-  - Visualizacao limpa e organizada para leitura
-
-- **Schema OpenAPI**: http://127.0.0.1:8000/api/schema/
-  - JSON ou YAML para gerar clientes automaticamente
-
----
-
-## Como Contribuir
-
-1. Faca um fork do repositorio
-2. Crie uma branch para sua feature (`git checkout -b feature/nome-da-feature`)
-3. Commit suas alteracoes (`git commit -m 'Adiciona nova funcionalidade'`)
-4. Push para a branch (`git push origin feature/nome-da-feature`)
-5. Abra um Pull Request
-
-### Convencao de Commits
-
-```
-tipo(escopo): mensagem curta
-
-Exemplos:
-feat(servicos): adiciona filtros por preco
-fix(auth): corrige validacao de email duplicado
-docs(readme): atualiza instrucoes de setup
-```
-
-### Rodar os Testes
+## Testes
 
 ```bash
-python manage.py test apps
+./mvnw verify
 ```
 
-### Verificar a Configuracao
+Os testes usam um Postgres em Docker (Testcontainers), então o Docker precisa estar ligado.
+Na primeira vez a imagem `postgres:16` é baixada.
 
-```bash
-python manage.py check
-```
+## Endpoints
 
-### Gerar schema da documentacao
+Todos sob `/api/v1/`. Exemplos com `curl` em [docs/exemplos_uso.md](docs/exemplos_uso.md).
 
-```bash
-python manage.py spectacular --validate --color --file schema.yml
-```
+| Grupo | Rotas |
+|---|---|
+| Autenticação | `POST auth/register/`, `auth/login/`, `auth/token/refresh/`, `auth/token/verify/` |
+| Perfil | `GET/PATCH/DELETE auth/profile/`, `POST auth/change-password/` |
+| Serviços | `GET/POST servicos/`, `GET/PATCH/PUT/DELETE servicos/{id}/` (`?meus=true`, filtros `categoria`, `preco_min`, `preco_max`, `localizacao`, `tipo_preco`, `autor`, `search`, `ordering`) |
+| Categorias | `GET categorias/`, `GET categorias/{id}/` |
+| Catálogo | `GET profissionais/` (`categoria`, `cidade`, `search`, `nota_min`, `ordering`), `GET profissionais/{id}/`, `GET estatisticas/` |
+| Contratações | `GET/POST contratacoes/`, `GET contratacoes/{id}/`, `POST contratacoes/{id}/{aceitar,recusar,concluir,cancelar,avaliar}/` |
+| Saúde | `GET health/` |
 
----
+Erros seguem sempre o formato `{"erro": true, "status_code": 400, "mensagem": "...", "detalhes": {...}}`.
+Listas vêm paginadas (`count`, `total_pages`, `current_page`, `next`, `previous`, `results`; `page` e `page_size`, máximo 100).
 
-## Equipe
+## Versionamento e convenções
 
-Desenvolvido como projeto integrador.
+A versão atual é **2.0.0**, a primeira após a migração para Java. O padrão daqui em diante:
 
----
+- **Versões**: [Versionamento Semântico](https://semver.org/lang/pt-BR/) (`MAJOR.MINOR.PATCH`), com tags `vX.Y.Z`.
+- **Commits e títulos de PR**: [Conventional Commits](https://www.conventionalcommits.org/pt-br/) (`feat(servicos): ...`,
+  `fix(contratacoes): ...`, `docs: ...`). O CI reprova PR com título fora do padrão.
+- **Merge**: *Squash and merge*, para a `main` ficar sempre no padrão.
 
-## Licença
+Detalhes, tabela de tipos e como lançar uma versão em [docs/versionamento.md](docs/versionamento.md).
+O histórico das versões está no [CHANGELOG.md](CHANGELOG.md).
 
-Projeto academico para fins de aprendizado.
+## Publicação
+
+Railway (Docker) + Postgres. Passo a passo em [DEPLOY.md](DEPLOY.md).
+
+## Documentação
+
+- [docs/guia_setup.md](docs/guia_setup.md): instalação e ambiente de desenvolvimento
+- [docs/versionamento.md](docs/versionamento.md): versões, commits e PRs semânticos
+- [docs/arquitetura.md](docs/arquitetura.md): como o código está organizado e por quê, a Clean Architecture de `contratacoes`, os testes de arquitetura e refatorações pendentes e sugestões de evolução (Hexagonal, Spring Modulith, CQRS)
+- [docs/exemplos_uso.md](docs/exemplos_uso.md): chamadas de exemplo
+- [FUTURAS_INCREMENTACOES.md](FUTURAS_INCREMENTACOES.md): roadmap
+
+Projeto acadêmico para fins de aprendizado.

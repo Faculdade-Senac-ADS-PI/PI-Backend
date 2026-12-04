@@ -16,6 +16,20 @@ Cada incrementacao esta organizada por prioridade e complexidade.
 
 ---
 
+## Já implementado
+
+Estes itens do roadmap original já existem na API atual (Java/Spring Boot):
+
+- Avaliações e notas dos profissionais (nota de 1 a 5, só pelo cliente, depois de concluído)
+- Sistema de solicitações: o pedido de contratação com aceitar, recusar, concluir e cancelar
+- Estatísticas reais da plataforma (`/api/v1/estatisticas/`)
+- Rate limiting (login, cadastro, token e pedidos)
+- Deploy e CI/CD (Docker, Railway e GitHub Actions) e o frontend React
+
+Os demais itens abaixo continuam como ideias de evolução.
+
+---
+
 ## Fase 1 - Engajamento e Interacao
 
 ### Avaliacoes e Notas dos Profissionais

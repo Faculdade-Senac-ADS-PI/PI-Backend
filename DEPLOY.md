@@ -1,103 +1,90 @@
-# Como publicar o ChamaServ
+# Publicação (Railway)
 
-Guia passo a passo para colocar o sistema no ar usando planos gratuitos.
+```
+Navegador ──► Frontend (Vercel) ──► API Java (Railway) ──► Postgres (Railway)
+                                          └──► Fotos: Supabase Storage (S3)  [opcional]
+```
 
-| Parte | Serviço | Endereço (exemplo) |
+A API é construída pelo `Dockerfile` e o Railway lê o `railway.json` (health check em `/api/v1/health/`).
+
+## 1. Criar o projeto
+
+1. No [Railway](https://railway.com): **New Project → Deploy from GitHub repo** e escolha o `PI-Backend`.
+2. No mesmo projeto: **+ New → Database → PostgreSQL**.
+
+## 2. Variáveis de ambiente (serviço da API)
+
+| Variável | Valor | Obrigatória |
 |---|---|---|
-| Banco de dados e fotos | Supabase | gerenciado pelo Supabase |
-| API (este repositório) | Render | `https://chamaserv-api.onrender.com` |
-| Site (PI-Frontend) | Vercel | `https://chamaserv.vercel.app` |
-| Documentação (PI-Docs) | GitHub Pages | já publicada |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (referência ao banco do projeto) | sim |
+| `DB_SSLMODE` | `disable` na rede interna do Railway (`*.railway.internal`); `require` se usar a URL pública ou o Supabase | sim (veja nota) |
+| `SECRET_KEY` | chave longa e aleatória: `openssl rand -hex 32` | sim |
+| `CORS_ALLOWED_ORIGINS` | endereço do frontend, ex.: `https://chamaserv.vercel.app` | sim |
+| `STORAGE_BUCKET`, `STORAGE_ENDPOINT_URL`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_PUBLIC_DOMAIN` | Supabase Storage (S3) | recomendadas |
+| `API_DOCS_PUBLICAS` | `true` para abrir o Swagger em produção (padrão: fechado) | não |
+| `THROTTLE_LOGIN`, `THROTTLE_REGISTRO`... | limites de requisição (padrões em `application.yml`) | não |
 
+> **`SECRET_KEY`** assina os tokens de login. Sem ela (ou com menos de 32 caracteres) a aplicação **não sobe**, de propósito.
+>
+> **`DB_SSLMODE`**: o padrão é `require`, que o Supabase exige. O Postgres do Railway acessado pela rede interna não usa SSL, então coloque `disable`.
+
+## 3. Banco de dados
+
+O Flyway cria todas as tabelas e as 8 categorias padrão **no primeiro start**, mas só em um banco **vazio**.
+Se for reaproveitar um banco que já teve a versão em Django (ex.: o Supabase), limpe antes:
+
+```sql
+drop schema public cascade;
+create schema public;
 ```
-Usuário → Vercel (site) → Render (API Django) → Supabase (PostgreSQL + fotos)
-```
 
-> Nenhuma senha ou chave vai para o código. Tudo é cadastrado no painel de cada
-> serviço. Use contas ligadas ao GitHub da organização para todos terem acesso.
+## 4. Endereço público e frontend
 
----
+1. No serviço da API: **Settings → Networking → Generate Domain**.
+2. Na Vercel, defina `VITE_API_URL=https://SEU-DOMINIO.up.railway.app/api/v1` e faça um novo deploy do frontend.
+3. Confira: `https://SEU-DOMINIO.up.railway.app/api/v1/health/` deve responder `{"status":"ok"}`.
 
-## 1. Supabase (banco e fotos)
+## 5. Fotos de perfil
 
-1. Crie um projeto em <https://supabase.com>.
-   - **Região: East US (North Virginia)**, a mesma do Render, para a API responder rápido.
-   - Guarde a senha do banco em local seguro.
-2. **String de conexão:** *Project Settings → Database → Connection string →
-   Transaction pooler* (porta **6543**). Troque `[YOUR-PASSWORD]` pela senha.
-   Esse valor é o `DATABASE_URL`.
-3. **Fotos de perfil:** *Storage → New bucket* com o nome `fotos-perfil`,
-   marcado como **Public bucket**.
-4. **Chaves S3 das fotos:** *Storage → Settings → S3 Connection*:
-   - copie o **Endpoint** (`STORAGE_ENDPOINT_URL`) e a **Region** (`STORAGE_REGION`);
-   - em *S3 Access Keys → New access key*, copie o **Access key ID**
-     (`STORAGE_ACCESS_KEY`) e o **Secret access key** (`STORAGE_SECRET_KEY`).
-5. `STORAGE_PUBLIC_DOMAIN` = `SEU-PROJETO.supabase.co/storage/v1/object/public/fotos-perfil`
+O disco do container é apagado a cada deploy. Configure o Supabase Storage (S3):
 
-> O plano gratuito pausa o projeto depois de 7 dias sem acesso. Para reativar,
-> é só abrir o painel do Supabase.
+1. Crie um bucket **público** (ex.: `fotos-perfil`).
+2. Em *Storage → S3 Connection*, gere as chaves e preencha as variáveis `STORAGE_*`
+   (`STORAGE_ENDPOINT_URL=https://SEU-PROJETO.supabase.co/storage/v1/s3`,
+   `STORAGE_PUBLIC_DOMAIN=SEU-PROJETO.supabase.co/storage/v1/object/public/fotos-perfil`).
 
-## 2. Render (API)
+Sem essas variáveis a API ainda funciona, mas as fotos enviadas somem a cada novo deploy.
 
-1. Em <https://render.com>: **New → Blueprint** e escolha o repositório
-   `PI-Backend`. O Render lê o arquivo `render.yaml` e cria o serviço
-   `chamaserv-api` (a `SECRET_KEY` é gerada sozinha).
-2. Preencha as variáveis pedidas:
+## 6. Moderação
 
-| Variável | Valor |
+Não há mais painel de administração (o `/admin` era do Django). Para ver ou ajustar dados use a aba **Data**
+do Postgres no Railway (ou o editor de tabelas do Supabase).
+
+## CI/CD
+
+**CI** (`.github/workflows/ci.yml`): roda em todo PR para a `main` e em todo push na `main`.
+
+| Job | O que valida |
 |---|---|
-| `DATABASE_URL` | string do passo 1.2 |
-| `CORS_ALLOWED_ORIGINS` | endereço da Vercel, ex.: `https://chamaserv.vercel.app` (preencha depois do passo 3) |
-| `CSRF_TRUSTED_ORIGINS` | endereço da própria API, ex.: `https://chamaserv-api.onrender.com` |
-| `ADMIN_URL` | caminho secreto do admin terminando em `/`, ex.: `painel-xyz123/` |
-| `DJANGO_SUPERUSER_EMAIL` / `DJANGO_SUPERUSER_PASSWORD` | administrador criado no primeiro deploy |
-| `STORAGE_*` | valores do passo 1 (fotos) |
+| Testes e arquitetura | `./mvnw verify`: testes de API, de domínio e de arquitetura (ArchUnit) |
+| Imagem Docker sobe | constrói o `Dockerfile`, sobe a API em modo produção com um Postgres, espera o health check, confere as 8 categorias, o Swagger fechado e o 401 em rota protegida |
+| CI OK | resume os dois acima: é o único check a exigir |
 
-3. Aguarde o build. Ele instala as dependências, roda as migrações (que já
-   criam as 8 categorias) e cria o administrador.
-4. Teste: `https://chamaserv-api.onrender.com/api/v1/health/` deve responder
-   `{"status": "ok"}`.
+O workflow `pr-titulo.yml` valida o título do PR (padrão semântico, veja [docs/versionamento.md](docs/versionamento.md)); exija também o check **Título semântico**.
 
-> O plano gratuito "dorme" depois de 15 minutos sem uso. A primeira requisição
-> depois disso leva cerca de 50 segundos. **Antes da apresentação, abra o site
-> alguns minutos antes.**
+**CD**: o deploy é feito pelo próprio Railway a cada push na `main`. Para ele só publicar código que passou no CI:
 
-## 3. Vercel (site)
+1. **GitHub → Settings → Branches → Add rule** para `main`: marque *Require a pull request before merging* e *Require status checks to pass*, e escolha o check **CI OK**.
+2. **Railway → serviço da API → Settings → Deploy**: ative **Wait for CI**.
 
-1. Em <https://vercel.com>: **Add New → Project** e importe o repositório
-   `PI-Frontend`. O `vercel.json` já configura o Vite e as rotas.
-2. Em *Environment Variables*:
-   - `VITE_API_URL` = `https://chamaserv-api.onrender.com/api/v1`
-   - (opcional) `VITE_CONTATO_EMAIL` = e-mail de contato exibido na política de privacidade
-3. Deploy. Copie o endereço gerado e coloque em `CORS_ALLOWED_ORIGINS` no
-   Render (passo 2). O Render reinicia sozinho ao salvar.
+Assim o fluxo fica: PR → CI verde → merge na `main` → deploy automático.
 
-## 4. Conferência final
+O **Dependabot** (`.github/dependabot.yml`) abre PRs semanais de atualização (Maven, GitHub Actions e imagem Docker), que passam pelo mesmo CI.
 
-- [ ] O site abre e a página inicial mostra os números da plataforma.
-- [ ] Cadastro de profissional → publicar um serviço → ele aparece na busca.
-- [ ] Cadastro de cliente → pedir o serviço → profissional aceita → telefone aparece.
-- [ ] Profissional conclui → cliente avalia → a nota aparece no perfil.
-- [ ] Foto de perfil enviada continua lá depois de um novo deploy (Supabase Storage).
-- [ ] `https://chamaserv-api.onrender.com/api/docs/` responde 404 (Swagger fechado).
-- [ ] O admin só abre no caminho definido em `ADMIN_URL`.
+## Dicas
 
-## Segurança já configurada
-
-- Rate limit: login 5/min, cadastro 10/h, pedidos 30/h, geral 600/h por IP.
-- CORS liberado só para o domínio do site; HTTPS obrigatório com HSTS.
-- `SECRET_KEY` obrigatória e sem valor padrão em produção.
-- Telefone e e-mail só aparecem para a outra parte depois do aceite (LGPD).
-- Exclusão de conta pelo próprio usuário, com anonimização dos dados.
-
-## Perfis de demonstração (opcional)
-
-Para testar localmente ou na apresentação:
-
-```bash
-python manage.py popular_demo            # cria 6 profissionais fictícios de Fortaleza
-python manage.py popular_demo --remover  # apaga todos eles
-```
-
-Os perfis aparecem como "(demonstração)" e não têm senha. Não use em produção
-com o site aberto ao público.
+- **Primeira resposta lenta**: a JVM leva alguns segundos para iniciar (~15 s). O health check espera até 120 s.
+- **Memória**: o `Dockerfile` limita o heap (`-XX:MaxRAMPercentage=70`) para caber em planos pequenos.
+- **Rodar a imagem localmente**: `docker build -t chamaserv-api .` e
+  `docker run -p 8000:8000 -e DATABASE_URL=... -e DB_SSLMODE=disable -e SECRET_KEY=... -e CORS_ALLOWED_ORIGINS=http://localhost:5173 chamaserv-api`.
+- Para criar perfis de demonstração em um ambiente de teste, adicione `--popular-demo` aos argumentos do `java -jar`.

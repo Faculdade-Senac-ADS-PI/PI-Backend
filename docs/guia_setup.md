@@ -1,306 +1,102 @@
-# Guia de Setup - Plataforma de Servicos
+# Guia de Setup
 
-Guia passo a passo para configurar o ambiente de desenvolvimento.
+Como montar o ambiente de desenvolvimento do backend (Java).
 
----
+## 1. O que instalar
 
-## Pre-requisitos
-
-### Software Necessario
-
-| Software | Versao Minima | Como verificar |
+| Ferramenta | Versão | Para quê |
 |---|---|---|
-| Python | 3.10+ | `python --version` |
-| UV | 0.10+ | `uv --version` |
-| Git | 2.0+ | `git --version` |
-| PostgreSQL | 15+ (opcional) | `psql --version` |
+| **JDK** | 25 | compilar e rodar a API (ex.: Microsoft Build of OpenJDK ou Eclipse Temurin) |
+| **Docker Desktop** | recente | Postgres local e testes (Testcontainers) |
+| Git | qualquer | versionamento |
 
-### Instalacao do UV
+Não precisa instalar Maven: o projeto traz o **Maven Wrapper** (`mvnw`), que baixa a versão certa sozinho.
 
-O [UV](https://docs.astral.sh/uv/) e um gerenciador de pacotes Python rapido (alternativa moderna ao pip).
-
-```bash
-# Windows (via PowerShell)
-irm https://astral.sh/uv/install.ps1 | iex
-
-# Linux/Mac
-curl -LsSf https://astral.sh/uv/install.sh | sh
-
-# Verificar instalacao
-uv --version
-```
-
-### Instalacao do PostgreSQL
-
-> **Nota:** O projeto funciona com SQLite para desenvolvimento local.
-> PostgreSQL e necessario apenas para producao.
+Confira:
 
 ```bash
-# Windows: Baixe em https://www.postgresql.org/download/windows/
-# Durante a instalacao, defina a senha do usuario 'postgres'
-
-# Linux (Ubuntu/Debian):
-sudo apt install postgresql postgresql-client
-
-# Verificar se esta rodando:
-sudo systemctl status postgresql
+java -version     # deve mostrar 25
+docker --version
 ```
 
----
+> No Windows, abra o **Docker Desktop** e espere ele ficar "Running" antes de continuar.
 
-## Instalacao do Projeto
+## 2. Subir o banco
 
-### Passo 1: Clonar o repositorio
+Na pasta `backend`:
 
 ```bash
-git clone <url-do-repositorio>
-cd projetointegrador2
+docker compose up -d
 ```
 
-### Passo 2: Criar ambiente virtual
+Isso cria um Postgres 16 em `localhost:5432` (banco, usuário e senha: `chamaserv`).
+Para desligar: `docker compose down` (os dados ficam guardados) ou `docker compose down -v` (apaga tudo).
+
+## 3. Rodar a API
 
 ```bash
-# Criar o ambiente virtual com UV
-uv venv
-
-# Ativar o ambiente virtual
-# Windows (CMD):
-.venv\Scripts\activate
-
-# Windows (PowerShell):
-.venv\Scripts\Activate.ps1
-
-# Linux/Mac:
-source .venv/bin/activate
+./mvnw spring-boot:run          # Linux, Mac, Git Bash
+.\mvnw spring-boot:run          # PowerShell
 ```
 
-**Como funciona:** O ambiente virtual cria uma pasta `.venv` que isola as dependencias
-do projeto das outras instalacoes de Python no seu computador. Isso evita conflitos
-de versoes entre projetos.
+Na primeira vez o Maven baixa as dependências (alguns minutos). Quando aparecer
+`Started ChamaservApiApplication`, a API está em <http://localhost:8000>.
 
-### Passo 3: Instalar dependencias
+O Flyway cria as tabelas e as 8 categorias sozinho na primeira execução.
+
+- Swagger (testar os endpoints no navegador): <http://localhost:8000/api/docs/>
+- Health check: <http://localhost:8000/api/v1/health/>
+
+### Perfis de demonstração
+
+Para a busca do site não ficar vazia:
 
 ```bash
-# Instala todos os pacotes listados no requirements.txt
-uv pip install -r requirements.txt
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--popular-demo
 ```
 
-**O que sao os pacotes instalados:**
+Para apagar esses perfis depois: `--remover-demo`.
 
-| Pacote | O que faz |
-|---|---|
-| `django` | Framework web Python |
-| `djangorestframework` | Toolkit para criar APIs REST |
-| `djangorestframework-simplejwt` | Autenticacao JWT |
-| `django-cors-headers` | Controle de acesso cross-origin |
-| `django-filter` | Filtros avancados para buscas |
-| `drf-spectacular` | Geracao de documentacao Swagger |
-| `python-decouple` | Gerenciamento de variaveis de ambiente |
-| `psycopg2-binary` | Conexao com PostgreSQL |
-| `Pillow` | Manipulacao de imagens |
-
-### Passo 4: Configurar variaveis de ambiente
+### Outra porta
 
 ```bash
-# Copie o modelo para o arquivo .env
-# Windows:
-copy .env.example .env
-
-# Linux/Mac:
-cp .env.example .env
+PORT=8080 ./mvnw spring-boot:run            # Git Bash
+$env:PORT=8080; .\mvnw spring-boot:run      # PowerShell
 ```
 
-Abra o arquivo `.env` e edite os valores conforme necessario:
+## 4. Ligar com o frontend
 
-```env
-# Chave secreta do Django (gere uma nova em producao!)
-SECRET_KEY=django-insecure-sua-chave-aqui
+No repositório do frontend, o `.env` já aponta para `http://localhost:8000/api/v1`. Rode `pnpm dev`
+e abra <http://localhost:5173>. A API aceita essa origem (CORS) por padrão.
 
-# Configuracoes do banco de dados
-DB_NAME=plataforma_servicos
-DB_USER=postgres
-DB_PASSWORD=sua_senha_postgresql
-DB_HOST=localhost
-DB_PORT=5432
-```
-
-### Passo 5: Configurar o banco de dados
-
-#### Opcao A: SQLite (padrao - recomendado para comecar)
-
-Nenhuma configuracao adicional necessaria. O banco sera criado automaticamente.
-
-#### Opcao B: PostgreSQL
-
-1. Crie o banco de dados:
+## 5. Testes
 
 ```bash
-# Conectar ao PostgreSQL (vai pedir a senha)
-psql -U postgres
-
-# Dentro do psql, execute:
-CREATE DATABASE plataforma_servicos;
-
-# Sair do psql:
-\q
+./mvnw verify
 ```
 
-2. Edite o `.env` e adicione:
+Os testes sobem um Postgres próprio em Docker, então o Docker precisa estar ligado. Na primeira vez a imagem
+`postgres:16` é baixada. Um relatório fica em `target/surefire-reports/`.
 
-```env
-DB_ENGINE=postgresql
-DB_NAME=plataforma_servicos
-DB_USER=postgres
-DB_PASSWORD=sua_senha
-DB_HOST=localhost
-DB_PORT=5432
-```
+Rodar só uma classe: `./mvnw test -Dtest=ContratacaoTest`.
 
-### Passo 6: Aplicar migracoes
+## 6. Configuração
 
-```bash
-python manage.py migrate
-```
+As configurações ficam em `src/main/resources/application.yml` e podem ser trocadas por variáveis de ambiente
+(lista completa no [.env.example](../.env.example)). Há três perfis:
 
-**O que sao migracoes?** Migracoes sao arquivos que dizem ao Django como criar
-e atualizar as tabelas do banco de dados. O comando `migrate` aplica todas
-as migracoes pendentes, criando as tabelas necessarias.
-
-### Passo 7: Carregar dados iniciais
-
-```bash
-python manage.py loaddata categorias
-```
-
-Isso carrega 8 categorias de servicos: Desenvolvimento Web, Design Grafico,
-Marketing Digital, Consultoria, Aulas, Manutencao, Saude e Fotografia.
-
-### Passo 8: Criar usuario administrador
-
-```bash
-python manage.py createsuperuser
-```
-
-Siga as instrucoes no terminal para definir email, username e senha.
-Esse usuario tera acesso ao painel administrativo em `/admin/`.
-
-### Passo 9: Iniciar o servidor
-
-```bash
-python manage.py runserver
-```
-
-O servidor iniciara em http://127.0.0.1:8000/
-
----
-
-## Verificando a Instalacao
-
-Apos iniciar o servidor, acesse os seguintes links:
-
-| URL | Descricao |
-|---|---|
-| http://127.0.0.1:8000/admin/ | Painel administrativo (login com superuser) |
-| http://127.0.0.1:8000/api/docs/ | Swagger UI - documentacao interativa |
-| http://127.0.0.1:8000/api/redoc/ | ReDoc - documentacao para leitura |
-| http://127.0.0.1:8000/api/v1/auth/login/ | Endpoint de login JWT |
-
----
-
-## Testando a API
-
-### 1. Registrar um usuario
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/auth/register/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "teste@email.com",
-    "username": "teste@email.com",
-    "password": "senha-segura-123",
-    "password2": "senha-segura-123",
-    "first_name": "Maria",
-    "last_name": "Silva",
-    "tipo_usuario": "profissional"
-  }'
-```
-
-### 2. Fazer login e obter token
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/auth/login/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "teste@email.com",
-    "password": "senha-segura-123"
-  }'
-```
-
-A resposta contera `access` e `refresh` tokens. Copie o `access` token.
-
-### 3. Criar um servico (com token)
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/servicos/ \
-  -H "Authorization: Bearer <SEU_ACCESS_TOKEN>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "titulo": "Desenvolvimento de site",
-    "descricao": "Crio sites modernos e responsivos",
-    "categoria": 1,
-    "preco": 2500.00,
-    "tipo_preco": "fixo",
-    "localizacao": "Sao Paulo, SP"
-  }'
-```
-
----
-
-## Solucao de Problemas
-
-### Erro: "ModuleNotFoundError: No module named 'django'"
-
-```bash
-# Certifique-se de que o ambiente virtual esta ativado
-# Windows:
-.venv\Scripts\activate
-
-# Linux/Mac:
-source .venv/bin/activate
-
-# Reinstale as dependencias
-uv pip install -r requirements.txt
-```
-
-### Erro: "OperationalError: no such table"
-
-```bash
-# Aplique as migracoes
-python manage.py migrate
-```
-
-### Erro: "IntegrityError: UNIQUE constraint failed"
-
-O email ou username ja esta em uso. Use um email diferente.
-
-### Erro: "PermissionDenied" em endpoints protegidos
-
-Certifique-se de de enviar o header `Authorization: Bearer <token>`.
-
----
-
-## Variaveis de Ambiente
-
-Referencia completa das variaveis do `.env`:
-
-| Variavel | Padrao | Descricao |
+| Perfil | Quando | Banco |
 |---|---|---|
-| `SECRET_KEY` | (obrigatoria) | Chave secreta do Django |
-| `DJANGO_SETTINGS_MODULE` | `config.settings.development` | Modulo de settings |
-| `DB_ENGINE` | `sqlite` | Engine do banco (sqlite ou postgresql) |
-| `DB_NAME` | `plataforma_servicos` | Nome do banco PostgreSQL |
-| `DB_USER` | `postgres` | Usuario do PostgreSQL |
-| `DB_PASSWORD` | `postgres` | Senha do PostgreSQL |
-| `DB_HOST` | `localhost` | Host do PostgreSQL |
-| `DB_PORT` | `5432` | Porta do PostgreSQL |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Origens permitidas (frontend) |
+| `dev` | padrão, no seu PC | Postgres do `docker-compose.yml` |
+| `test` | nos testes | Postgres do Testcontainers |
+| `prod` | no servidor (o Dockerfile ativa) | `DATABASE_URL` |
+
+## Problemas comuns
+
+| Problema | Solução |
+|---|---|
+| `Connection refused` na porta 5432 | O Docker/Postgres não está ligado: `docker compose up -d` |
+| Testes falham com erro do Docker | Abra o Docker Desktop e espere iniciar |
+| `release version 25 not supported` | O JDK não é o 25: confira `java -version` e a variável `JAVA_HOME` |
+| Porta 8000 ocupada | Use `PORT=8080` (veja acima) |
+| `mvnw: Permission denied` (Linux/Mac) | `chmod +x mvnw` |
