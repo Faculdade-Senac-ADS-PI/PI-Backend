@@ -74,7 +74,7 @@
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-			<version>3.2.1</version>
+			<version>3.3.0</version>
 		</dependency>
 		<!-- Fotos de perfil no Supabase Storage (protocolo S3). Cliente HTTP leve, sem Apache/Netty. -->
 		<dependency>
